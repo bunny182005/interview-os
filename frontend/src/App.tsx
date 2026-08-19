@@ -1,0 +1,32 @@
+import { Route, Routes } from "react-router-dom";
+import { Navbar } from "@/components/layout/Navbar";
+import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import Landing from "@/pages/Landing";
+import Login from "@/pages/Login";
+import Register from "@/pages/Register";
+import Dashboard from "@/pages/Dashboard";
+import ResumeUpload from "@/pages/ResumeUpload";
+import StartInterview from "@/pages/StartInterview";
+import Interview from "@/pages/Interview";
+import Report from "@/pages/Report";
+
+export default function App() {
+  return (
+    <div className="min-h-screen">
+      <Navbar />
+      <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+
+        <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/resume" element={<ResumeUpload />} />
+          <Route path="/start" element={<StartInterview />} />
+          <Route path="/interview/:sessionId" element={<Interview />} />
+          <Route path="/report/:sessionId" element={<Report />} />
+        </Route>
+      </Routes>
+    </div>
+  );
+}
