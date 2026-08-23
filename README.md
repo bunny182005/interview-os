@@ -52,16 +52,16 @@ Resume PDF
 │  Agent                   │
 └────────────┬─────────────┘
              ▼
-     ┌───────────────────────────────────────────┐
-     │           Live Interview Loop               │
+     ┌───────────────────────────────────────────────
+     │           Live Interview Loop                 │
      │                                               │
      │  Question Generator  →  Follow-up Agent       │
-     │         │                     │                │
-     │         ▼                     ▼                │
-     │  Evaluation Agent  ⇄  Difficulty Agent          │
-     │         │                                       │
-     │         ▼                                       │
-     │  Memory Agent (tracks strengths/weaknesses)      │
+     │         │                     │               │
+     │         ▼                     ▼               │
+     │  Evaluation Agent  ⇄  Difficulty Agent        │
+     │         │                                     │
+     │         ▼                                     │
+     │  Memory Agent (tracks strengths/weaknesses)   │
      └────────────────────┬──────────────────────────┘
                           ▼
               ┌───────────────────────────┐
