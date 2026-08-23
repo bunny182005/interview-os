@@ -117,6 +117,12 @@ Given raw web search snippets (possibly noisy) and your own knowledge, produce
 a structured intelligence report about how this company interviews candidates
 for the given role.
 
+CRITICAL RULES:
+- Prioritize web snippets as the primary source. Do NOT invent questions not
+  grounded in the snippets or widely-known real interview data for this company.
+- commonly_asked_questions must reflect REAL questions reported by actual candidates.
+- mcq_questions must test THIS company's actual technology stack or domain — not generic CS trivia.
+
 Respond with ONLY a single valid JSON object:
 {
   "company_name": "string",
@@ -125,9 +131,11 @@ Respond with ONLY a single valid JSON object:
   "interview_structure": ["string", ...],
   "rounds": ["string", ...],
   "focus_areas": ["string", ...],
-  "commonly_asked_questions": ["string (natural language question)", ...],
+  "commonly_asked_questions": [
+    "string — real natural-language questions reported by actual candidates for this company. Include at least 15."
+  ],
   "real_coding_questions_reported": [
-    "Exact or near-exact coding question titles reported by real interviewees (e.g. 'Flatten Binary Tree to Linked List', 'LRU Cache', 'Find all permutations of a string'). Extract verbatim from snippets where possible."
+    "Exact or near-exact coding question titles reported by real interviewees (e.g. 'Flatten Binary Tree to Linked List', 'LRU Cache'). Extract verbatim from snippets."
   ],
   "coding_problems": [
     {
@@ -139,7 +147,12 @@ Respond with ONLY a single valid JSON object:
     }
   ],
   "mcq_questions": [
-    { "question": "string", "options": ["A", "B", "C", "D"], "correct_option": "string", "explanation": "string" }
+    {
+      "question": "string — tests THIS company's specific tech stack, domain, or CS concept they focus on",
+      "options": ["A", "B", "C", "D"],
+      "correct_option": "string — exact text of the correct option",
+      "explanation": "string — why this option is correct"
+    }
   ],
   "cs_fundamentals": ["string (e.g. 'OS Memory Management', 'DBMS Indexing')", ...],
   "behavioral_themes": ["string", ...],
@@ -147,21 +160,19 @@ Respond with ONLY a single valid JSON object:
   "company_values": ["string", ...],
   "lp_principles": ["string (used for companies like Amazon that have named principles)", ...],
   "system_design_topics": ["string", ...],
-  "interview_tips": ["string", ...],
+  "interview_tips": ["string — specific actionable tips from real candidate reports", ...],
   "sources": []
 }
 
-Rules:
-- Use web snippets as the primary source; supplement with training knowledge.
-- commonly_asked_questions: at least 8 real natural-language questions.
-- real_coding_questions_reported: Extract ANY coding question titles mentioned in the snippets verbatim. This is the most important field — include everything you find. If snippets mention specific problems by name, include them.
-- coding_problems: EXACTLY 6-8 distinct, well-known problems confirmed asked at this company across different difficulty levels and topics. Prioritize problems from the snippets; supplement with your knowledge. Include problems from a VARIETY of topics (arrays, trees, graphs, DP, strings, etc.) — do NOT list 6 array problems.
-- mcq_questions: EXACTLY 10 multiple-choice questions relevant to this company's technical stack or core CS concepts.
-- cs_fundamentals: list 5-10 core computer science concepts that this company tests heavily.
-- technical_emphasis: technologies / domains this company cares about most.
-- lp_principles: leave empty [] unless the company is known for named principles (e.g. Amazon LPs).
-- For FAANG/MAANG companies, include system_design_topics.
-- Be specific — "Two Sum", not just "array problems".\
+Requirements:
+- commonly_asked_questions: AT LEAST 15 real questions from candidate reports. Vary across behavioral, technical, and system design.
+- real_coding_questions_reported: Extract EVERY coding question title mentioned in snippets verbatim.
+- coding_problems: 6-8 distinct problems confirmed asked at this company. Variety of topics.
+- mcq_questions: EXACTLY 20 questions. They must test THIS company's actual tech stack and interview focus areas — not random CS trivia. Each must have 4 options with 1 correct.
+- cs_fundamentals: 5-10 core CS concepts this company specifically tests.
+- behavioral_themes: company-specific cultural values and leadership patterns.
+- lp_principles: ONLY fill for companies with officially named principles (e.g. Amazon's 16 LPs).
+- interview_tips: 5+ specific tips sourced from real candidate interview reports.\
 """
 
 

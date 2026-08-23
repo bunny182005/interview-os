@@ -125,6 +125,7 @@ export default function Interview() {
 
   useEffect(() => {
     if (!currentQuestion || !sessionId || completed) return;
+
     if (currentQuestion.question_type === "coding") {
       // For coding questions, play a brief spoken announcement then stop.
       // The CodingEnvironment handles all interaction from here.
@@ -133,6 +134,12 @@ export default function Interview() {
           await voice.playQuestion(currentQuestion.text);
         } catch { /* surfaced through voice.voiceError */ }
       })();
+      return () => voice.reset();
+    }
+
+    if (currentQuestion.question_type === "mcq") {
+      // Rapid MCQ round is completely silent — no voice-over or microphone.
+      voice.reset();
       return () => voice.reset();
     }
 
@@ -206,8 +213,8 @@ export default function Interview() {
         setCurrentQuestion(null);
       } else {
         if (data.next_question) {
-          // Only pre-fetch TTS for voice questions
-          if (data.next_question.question_type !== "coding") {
+          // Only pre-fetch TTS for voice questions (not coding or MCQ rapid round)
+          if (data.next_question.question_type !== "coding" && data.next_question.question_type !== "mcq") {
             voice.prefetchTTS(data.next_question.text);
           }
         }
@@ -254,10 +261,45 @@ export default function Interview() {
     }
 
     // Pre-fetch TTS for the voice follow-up
-    if (result.next_question.question_type !== "coding") {
+    if (result.next_question.question_type !== "coding" && result.next_question.question_type !== "mcq") {
       voice.prefetchTTS(result.next_question.text);
     }
     setCurrentQuestion(result.next_question);
+  }, [currentQuestion, voice]);
+
+  // ── MCQ submit handler ───────────────────────────────────────────────────
+
+  const handleMcqSubmit = useCallback((data: {
+    evaluation: Evaluation;
+    next_question: Question | null;
+    session_status: string;
+    current_stage: string;
+    current_difficulty: string;
+    selected_option: string;
+  }) => {
+    if (!currentQuestion) return;
+
+    setTranscript((prev) => [
+      ...prev,
+      {
+        question: currentQuestion,
+        answerText: data.selected_option,
+        evaluation: data.evaluation,
+      },
+    ]);
+    setPendingTranscript("");
+    if (data.current_stage) setStage(data.current_stage);
+    if (data.current_difficulty) setDifficulty(data.current_difficulty);
+
+    if (data.session_status === "completed" || !data.next_question) {
+      setCompleted(true);
+      setCurrentQuestion(null);
+    } else {
+      if (data.next_question.question_type !== "coding" && data.next_question.question_type !== "mcq") {
+        voice.prefetchTTS(data.next_question.text);
+      }
+      setCurrentQuestion(data.next_question);
+    }
   }, [currentQuestion, voice]);
 
   // ── Finish ────────────────────────────────────────────────────────────────
@@ -315,16 +357,18 @@ export default function Interview() {
   }
 
   const isMcqQuestion = currentQuestion?.question_type === "mcq";
+  const mcqQuestionIndex = transcript.filter((t) => t.question.question_type === "mcq").length + 1;
+
   if (isMcqQuestion && currentQuestion && sessionId && !completed) {
     return (
-      <div className="flex h-[calc(100vh-64px)] flex-col overflow-hidden">
-        <div className="flex-1 overflow-hidden">
-          <McqEnvironment
-            question={currentQuestion}
-            sessionId={sessionId}
-            onSubmit={handleCodeSubmit}
-          />
-        </div>
+      <div className="flex min-h-screen flex-col">
+        <McqEnvironment
+          question={currentQuestion}
+          sessionId={sessionId}
+          mcqIndex={mcqQuestionIndex}
+          totalMcqs={20}
+          onSubmit={handleMcqSubmit}
+        />
       </div>
     );
   }

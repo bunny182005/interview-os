@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 import { Navbar } from "@/components/layout/Navbar";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { GlobalCanvas } from "@/components/3d/GlobalCanvas";
@@ -12,12 +12,15 @@ import Interview from "@/pages/Interview";
 import Report from "@/pages/Report";
 
 export default function App() {
+  const location = useLocation();
+  const isInterview = location.pathname.startsWith("/interview");
+
   return (
     <div className="min-h-screen">
       {/* The GlobalCanvas provides the WebGL context for all <View> components across pages */}
       <GlobalCanvas />
       
-      <Navbar />
+      {!isInterview && <Navbar />}
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />

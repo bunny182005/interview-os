@@ -32,6 +32,7 @@ from __future__ import annotations
 import logging
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session as DBSession
 
 from app.core.config import get_settings
@@ -88,6 +89,25 @@ def _previously_asked_coding_titles(session: InterviewSession) -> list[str]:
     ]
 
 
+# ── Cross-session deduplication ──────────────────────────────────────────────
+
+def _fetch_all_previously_asked(db: DBSession, user_id: uuid.UUID, company: str) -> list[str]:
+    """
+    Return all question texts asked to this user for this company across ALL
+    past sessions. Used to ensure questions are never repeated between interviews.
+    """
+    rows = db.execute(
+        select(Question.text)
+        .join(InterviewSession, InterviewSession.id == Question.session_id)
+        .where(
+            InterviewSession.user_id == user_id,
+            InterviewSession.target_company.ilike(company),
+        )
+        .distinct()
+    ).scalars().all()
+    return list(rows)
+
+
 # ── Question generation ───────────────────────────────────────────────────────
 
 def _generate_next_question(
@@ -95,8 +115,9 @@ def _generate_next_question(
     session: InterviewSession,
     resume: Resume,
 ) -> Question:
-    """Generate a voice question for the current stage."""
+    """Generate a voice question for the current stage, with full cross-session deduplication."""
     previous_questions = [q.text for q in session.questions]
+    all_previously_asked = _fetch_all_previously_asked(db, session.user_id, session.target_company)
 
     result = question_agent.generate_question(
         profile=resume.profile,
@@ -106,7 +127,21 @@ def _generate_next_question(
         previous_questions=previous_questions,
         target_company=session.target_company,
         company_intel=session.company_intel or {},
+        all_previously_asked=all_previously_asked,
     )
+
+    mcq_data = None
+    if _stage_str(session) == "mcq":
+        raw_options = result.get("mcq_options") or result.get("options") or result.get("choices") or []
+        if isinstance(raw_options, dict):
+            raw_options = [f"{k}) {v}" for k, v in raw_options.items()]
+        elif isinstance(raw_options, str):
+            raw_options = [opt.strip() for opt in raw_options.split("\n") if opt.strip()]
+        mcq_data = {
+            "options": raw_options,
+            "correct_option": result.get("mcq_correct_option") or result.get("correct_option", ""),
+            "explanation": result.get("mcq_explanation") or result.get("explanation", ""),
+        }
 
     q = Question(
         session_id=session.id,
@@ -116,11 +151,7 @@ def _generate_next_question(
         is_followup=False,
         question_type="mcq" if _stage_str(session) == "mcq" else "voice",
         coding_problem=None,
-        mcq_data={
-            "options": result.get("mcq_options", []),
-            "correct_option": result.get("mcq_correct_option", ""),
-            "explanation": result.get("mcq_explanation", ""),
-        } if _stage_str(session) == "mcq" else None,
+        mcq_data=mcq_data,
         order_index=len(session.questions),
     )
     db.add(q)

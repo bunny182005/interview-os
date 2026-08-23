@@ -69,6 +69,7 @@ def _serialise_question(q: Question) -> QuestionResponse:
         order_index=q.order_index,
         question_type=q.question_type,
         coding_problem=coding_problem_public,
+        mcq_data=q.mcq_data,
         # Expose stored answer so the frontend can rebuild transcript on refresh
         answer_text=q.answer.text if q.answer else None,
         answer_evaluation=q.answer.evaluation if q.answer else None,

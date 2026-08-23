@@ -29,10 +29,11 @@ STRICT RULES:
 1. Always include EXACTLY 2 "coding_round" entries — one medium, one hard.
    - The first "coding_round" appears earlier in the sequence (medium difficulty).
    - The second "coding_round" appears later (hard difficulty).
-2. The plan must have between 18-22 total stages.
-3. FAANG/MAANG companies: must include "behavioral" and "system_design" stages.
-4. Use the company's actual interview structure from the intel report.
-5. Valid stage names: "resume_discussion", "cs_fundamentals", "technical",
+2. Always include a dedicated rapid-fire MCQ round consisting of EXACTLY 20 consecutive "mcq" stages (10 minutes total).
+3. The plan must have between 30-38 total stages.
+4. FAANG/MAANG companies: must include "behavioral" and "system_design" stages.
+5. Use the company's actual interview structure from the intel report.
+6. Valid stage names: "resume_discussion", "cs_fundamentals", "technical",
    "coding_round", "behavioral", "system_design", "project_deep_dive",
    "mcq", "wrap_up"
 
@@ -54,7 +55,7 @@ def build_plan(
 ) -> dict:
     """
     Build a company-tailored interview plan using LLM + company intel.
-    Always guarantees exactly 2 coding rounds (medium first, hard second).
+    Always guarantees exactly 2 coding rounds (medium first, hard second) and 20 MCQs.
     Falls back to a sensible default if LLM fails.
     """
     client = get_llm_client()
@@ -80,7 +81,8 @@ def build_plan(
         f"Focus areas: {focus_areas}\n"
         f"Candidate profile skills: {list((profile or {}).get('skills', []))[:10]}\n\n"
         "Build a company-specific interview plan. Remember: EXACTLY 2 coding_round entries — "
-        "first one is medium difficulty (earlier in the sequence), second is hard (later)."
+        "first one is medium difficulty, second is hard; and EXACTLY 20 consecutive 'mcq' stages "
+        "for the 10-minute rapid-fire round."
     )
 
     try:
@@ -97,7 +99,7 @@ def build_plan(
             stages = _default_stages(is_faang)
 
         # Validate: reasonable length
-        if len(stages) < 10 or len(stages) > 30:
+        if len(stages) < 15 or len(stages) > 45:
             logger.warning("Planner returned %d stages — falling back to default", len(stages))
             stages = _default_stages(is_faang)
 
@@ -125,7 +127,7 @@ def build_plan(
 
 
 def _default_stages(is_faang: bool) -> list[str]:
-    """Return a sensible default stage sequence with exactly 2 coding rounds."""
+    """Return a sensible default stage sequence with exactly 2 coding rounds and 20 MCQs."""
     if is_faang:
         return (
             ["resume_discussion"] * 3
@@ -136,7 +138,7 @@ def _default_stages(is_faang: bool) -> list[str]:
             + ["coding_round"]           # hard
             + ["system_design"] * 2
             + ["project_deep_dive"] * 1
-            + ["mcq"] * 5
+            + ["mcq"] * 20               # 20 MCQ rapid round (10 mins)
             + ["wrap_up"] * 1
         )
     else:
@@ -148,6 +150,6 @@ def _default_stages(is_faang: bool) -> list[str]:
             + ["behavioral"] * 2
             + ["coding_round"]           # hard
             + ["project_deep_dive"] * 1
-            + ["mcq"] * 5
+            + ["mcq"] * 20               # 20 MCQ rapid round (10 mins)
             + ["wrap_up"] * 1
         )

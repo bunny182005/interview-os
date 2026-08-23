@@ -28,7 +28,7 @@ class Settings(BaseSettings):
 
     FRONTEND_ORIGIN: str = "http://localhost:5173"
 
-    MAX_INTERVIEW_QUESTIONS: int = 20
+    MAX_INTERVIEW_QUESTIONS: int = 40
 
     # ── Company Research (web scraping) ──────────────────────────────────────
     # When True, DuckDuckGo is queried at session start to build company_intel.

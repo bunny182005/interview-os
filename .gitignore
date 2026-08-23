@@ -13,3 +13,6 @@ frontend/.env
 # General
 .DS_Store
 *.log
+*.db
+*.sqlite3
+*.tsbuildinfo

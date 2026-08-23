@@ -119,6 +119,12 @@ def decide_next_action(
         if action == "coding_round":
             next_stage = "coding_round"
 
+        # Ensure all 20 MCQs are delivered during the rapid-fire round
+        if current_stage == "mcq" and stage_answered < 20 and plan_stages.count("mcq") >= 20:
+            action = "continue"
+            next_stage = "mcq"
+            rationale = f"Continuing 20-question rapid MCQ round ({stage_answered}/20)."
+
         logger.info(
             "Adaptive stage: %s → %s (next_stage=%s) | %s",
             current_stage, action, next_stage, rationale,
@@ -144,6 +150,10 @@ def _deterministic_fallback(
     """Simple fallback: follow the plan sequentially."""
     if not next_stage_from_plan:
         return {"action": "complete", "next_stage": None, "rationale": "Plan exhausted."}
+
+    # Ensure 20 MCQs in rapid round
+    if current_stage == "mcq" and stage_answered < 20 and plan_stages.count("mcq") >= 20:
+        return {"action": "continue", "next_stage": "mcq", "rationale": f"Continuing rapid MCQ round ({stage_answered}/20)."}
 
     # Stay in current stage for at least 1-2 questions
     if stage_answered < 2 and current_stage not in ("wrap_up", "coding_round"):
