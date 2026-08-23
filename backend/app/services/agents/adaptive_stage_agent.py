@@ -10,9 +10,8 @@ high-level action for the orchestrator:
   "coding_round" – switch directly to the embedded coding assessment
   "complete"     – end the interview
 
-This replaces the hard-coded STAGE_ORDER loop and _advance_stage() logic
-in the orchestrator, giving the interview a natural, adaptive flow rather
-than a rigid N-questions-per-stage sequence.
+Uses LLM reasoning for natural, adaptive flow. Falls back to deterministic
+plan-walking if the LLM call fails.
 """
 from __future__ import annotations
 
@@ -21,21 +20,6 @@ import logging
 from app.services.llm_client import get_llm_client
 
 logger = logging.getLogger(__name__)
-
-# Default fallback order if plan.stages is missing
-_DEFAULT_STAGES = [
-    "resume_discussion",
-    "cs_fundamentals",
-    "technical",
-    "coding_round",
-    "mcq",
-    "technical",
-    "coding_round",
-    "project_deep_dive",
-    "behavioral",
-    "system_design",
-    "wrap_up",
-]
 
 _PROMPT = """\
 You are the Adaptive Stage Agent for an AI mock interview platform.
@@ -49,12 +33,14 @@ VALID ACTIONS:
   "complete"     — end the interview now
 
 STRICT RULES:
-- coding_round action is only valid if coding_rounds_completed < 2 AND 'coding_round' is in the plan. We require TWO coding rounds for technical interviews.
-- complete only when wrap_up has ≥ 1 answered question OR total_answered ≥ max_questions.
+- coding_round action is only valid if coding_rounds_completed < 2 AND the next item in the plan is "coding_round".
+- Do NOT trigger coding_round if coding_rounds_completed >= 2.
+- "complete" only when wrap_up has ≥ 1 answered question OR total_answered ≥ max_questions.
 - Prefer 1–3 questions per non-coding stage before advancing.
 - Once the candidate shows a clear weakness, stay in the current stage for 1 more question.
 - Once the candidate shows consistent strength, advance sooner.
 - behavioral stage is mandatory for FAANG/MAANG; do NOT skip it.
+- Follow the plan's stage order — use next_stage_from_plan as the next_stage value when advancing.
 
 Respond with ONLY valid JSON:
 {
@@ -78,27 +64,121 @@ def decide_next_action(
 ) -> dict:
     """
     Return the next action dict: { action, next_stage, rationale }.
-    Deterministically advances through the fixed 20-stage sequence.
+    Uses LLM reasoning for adaptive decisions; falls back to deterministic plan-walking.
     """
-    plan_stages: list[str] = plan.get("stages", _DEFAULT_STAGES)
+    plan_stages: list[str] = plan.get("stages", _default_stages())
 
-    if total_answered >= len(plan_stages):
-        return {"action": "complete", "next_stage": None, "rationale": "Finished the required questions."}
+    # Hard guard: never exceed max questions
+    if total_answered >= max_questions:
+        return {"action": "complete", "next_stage": None, "rationale": "Reached maximum question count."}
 
-    next_stage = plan_stages[total_answered]
+    # Find what stage comes next in the plan
+    next_stage_from_plan = _find_next_in_plan(plan_stages, current_stage, total_answered)
 
-    if next_stage == "coding_round":
-        return {"action": "coding_round", "next_stage": "coding_round", "rationale": "Fixed coding round."}
-    elif next_stage == current_stage:
-        return {"action": "continue", "next_stage": current_stage, "rationale": "Continuing fixed stage."}
-    else:
-        return {"action": "next_stage", "next_stage": next_stage, "rationale": "Advancing to next fixed stage."}
+    # Hard guard: if we've exhausted the plan, complete
+    if next_stage_from_plan is None and current_stage == "wrap_up":
+        return {"action": "complete", "next_stage": None, "rationale": "Interview plan completed."}
 
+    client = get_llm_client()
 
-def _find_next_in_plan(stages: list[str], current: str) -> str | None:
-    """Return the stage that follows *current* in the plan, or None."""
+    user_prompt = (
+        f"current_stage: {current_stage}\n"
+        f"stage_answered: {stage_answered}\n"
+        f"total_answered: {total_answered}\n"
+        f"max_questions: {max_questions}\n"
+        f"last_score: {last_score}/100\n"
+        f"coding_rounds_completed: {coding_rounds_completed}/2\n"
+        f"next_stage_from_plan: {next_stage_from_plan}\n"
+        f"candidate_memory: strong={memory.get('strong_topics', [])}, "
+        f"weak={memory.get('weak_topics', [])}\n"
+        f"company: {company_intel.get('company_name', 'unknown')}\n"
+        "Decide the next action. If advancing, use next_stage_from_plan as the next_stage value."
+    )
+
     try:
-        idx = stages.index(current)
-        return stages[idx + 1] if idx + 1 < len(stages) else None
-    except ValueError:
-        return None
+        result = client.complete_json(_PROMPT, user_prompt)
+        action = result.get("action", "continue")
+        next_stage = result.get("next_stage")
+        rationale = result.get("rationale", "")
+
+        # Safety guardrails
+        if action == "coding_round" and coding_rounds_completed >= 2:
+            logger.warning("LLM suggested coding_round but 2 already done — advancing to next stage instead")
+            action = "next_stage"
+            next_stage = next_stage_from_plan
+
+        if action == "complete" and current_stage != "wrap_up" and total_answered < max_questions // 2:
+            logger.warning("LLM suggested early complete — overriding to continue")
+            action = "continue"
+            next_stage = None
+
+        # If next_stage action but no stage provided, use plan
+        if action == "next_stage" and not next_stage:
+            next_stage = next_stage_from_plan
+
+        if action == "coding_round":
+            next_stage = "coding_round"
+
+        logger.info(
+            "Adaptive stage: %s → %s (next_stage=%s) | %s",
+            current_stage, action, next_stage, rationale,
+        )
+        return {"action": action, "next_stage": next_stage, "rationale": rationale}
+
+    except Exception as exc:
+        logger.warning("Adaptive stage LLM failed (%s) — using deterministic fallback", exc)
+        return _deterministic_fallback(
+            current_stage, plan_stages, total_answered, stage_answered,
+            coding_rounds_completed, next_stage_from_plan
+        )
+
+
+def _deterministic_fallback(
+    current_stage: str,
+    plan_stages: list[str],
+    total_answered: int,
+    stage_answered: int,
+    coding_rounds_completed: int,
+    next_stage_from_plan: str | None,
+) -> dict:
+    """Simple fallback: follow the plan sequentially."""
+    if not next_stage_from_plan:
+        return {"action": "complete", "next_stage": None, "rationale": "Plan exhausted."}
+
+    # Stay in current stage for at least 1-2 questions
+    if stage_answered < 2 and current_stage not in ("wrap_up", "coding_round"):
+        return {"action": "continue", "next_stage": current_stage, "rationale": "Continuing stage (fallback)."}
+
+    if next_stage_from_plan == "coding_round" and coding_rounds_completed < 2:
+        return {"action": "coding_round", "next_stage": "coding_round", "rationale": "Moving to coding round (fallback)."}
+
+    if next_stage_from_plan == current_stage:
+        return {"action": "continue", "next_stage": current_stage, "rationale": "Continuing same stage (fallback)."}
+
+    return {"action": "next_stage", "next_stage": next_stage_from_plan, "rationale": "Advancing to next stage (fallback)."}
+
+
+def _find_next_in_plan(stages: list[str], current: str, total_answered: int) -> str | None:
+    """
+    Return the next stage from the plan.
+    Uses total_answered as index into the plan to determine position.
+    """
+    if total_answered < len(stages):
+        candidate = stages[total_answered]
+        return candidate
+    # Exhausted the plan
+    return None
+
+
+def _default_stages() -> list[str]:
+    return (
+        ["resume_discussion"] * 3
+        + ["cs_fundamentals"] * 2
+        + ["coding_round"]
+        + ["technical"] * 3
+        + ["behavioral"] * 2
+        + ["coding_round"]
+        + ["project_deep_dive"]
+        + ["mcq"] * 5
+        + ["wrap_up"]
+    )

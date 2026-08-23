@@ -129,18 +129,29 @@ def _generate_next_question(
 
 
 def _generate_coding_question(db: DBSession, session: InterviewSession) -> Question:
-    """Generate a coding round question with a full problem spec."""
+    """Generate a coding round question with a full problem spec.
+
+    Round 1 → always medium difficulty (20 min)
+    Round 2 → always hard difficulty (40 min)
+    """
+    rounds_done = _coding_rounds_completed(session)
+    # Force difficulty per round: 1st round = medium, 2nd = hard
+    forced_difficulty = "medium" if rounds_done == 0 else "hard"
+
     problem = coding_question_agent.select_problem(
         company_intel=session.company_intel or {},
-        difficulty=session.current_difficulty.value,
+        difficulty=forced_difficulty,
         previously_asked_titles=_previously_asked_coding_titles(session),
     )
 
     # The question.text is a brief announcement read aloud by TTS.
     title = problem.get("title", "Coding Challenge")
-    time_min = problem.get("time_limit_minutes", 35)
+    time_min = problem.get("time_limit_minutes", 20 if forced_difficulty == "medium" else 40)
+    round_label = "first" if rounds_done == 0 else "second"
+    difficulty_label = "medium" if forced_difficulty == "medium" else "hard"
     announcement = (
-        f"Let's move to the coding round. Your problem is: {title}. "
+        f"Let's move to the {round_label} coding round. "
+        f"This is a {difficulty_label}-level problem: {title}. "
         f"You have {time_min} minutes to solve it. "
         "Please read the problem statement carefully, then implement your solution."
     )
@@ -148,7 +159,7 @@ def _generate_coding_question(db: DBSession, session: InterviewSession) -> Quest
     q = Question(
         session_id=session.id,
         stage="coding_round",
-        difficulty=session.current_difficulty,
+        difficulty=DifficultyLevel(forced_difficulty),
         text=announcement,
         is_followup=False,
         question_type="coding",

@@ -16,7 +16,7 @@ After generation, test cases are validated by:
   - Correcting any test cases whose expected_output doesn't match
   - Adding mandatory edge cases if the LLM missed them
 
-Time limits: easy=10 mins, medium=20 mins, hard=30 mins.
+Time limits: easy=10 mins, medium=20 mins, hard=40 mins.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from app.services.llm_client import get_llm_client
 logger = logging.getLogger(__name__)
 
 # ── Time limits ───────────────────────────────────────────────────────────────
-TIME_LIMITS = {"easy": 10, "medium": 20, "hard": 30}
+TIME_LIMITS = {"easy": 10, "medium": 20, "hard": 40}
 
 # ── Problem generation prompt ─────────────────────────────────────────────────
 _PROBLEM_PROMPT = """\
@@ -53,7 +53,7 @@ REQUIREMENTS:
     * C++: full C++ file with #include statements, a solution function, and a main() function.
     * Go: full Go file with package main, imports, solution function, and main() function.
   DO NOT generate bare function stubs like 'def solution(s): pass'. Generate the FULL file a developer would write in their IDE.
-- time_limit_minutes: easy=10, medium=20, hard=30. Use the value for the given difficulty.
+- time_limit_minutes: easy=10, medium=20, hard=40. Use the value for the given difficulty.
 - topics: 2–4 algorithmic topics.
 - function_signature: JSON object describing the primary solution function.
   Example: {{ "method": "solution", "return_type": "int", "params": [{{"name": "s", "type": "String"}}] }}
