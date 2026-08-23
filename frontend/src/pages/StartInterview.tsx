@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { interviewApi } from "@/api/endpoints";
 import { extractErrorMessage } from "@/api/client";
+import { View } from "@react-three/drei";
+import { OrbitalRings } from "@/components/3d/OrbitalRings";
 import type { Resume } from "@/types";
 
 const SUGGESTED_COMPANIES = [
@@ -55,7 +57,7 @@ function buildSteps(company: string): Step[] {
 function ResearchProgress({ company }: { company: string }) {
   const steps = buildSteps(company);
   const [activeStep, setActiveStep] = useState(0);
-  const timerRef = useRef<ReturnType<typeof setTimeout>>();
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     let current = 0;
@@ -74,11 +76,11 @@ function ResearchProgress({ company }: { company: string }) {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mt-8 rounded-2xl border border-white/8 bg-white/[0.03] p-6"
+      className="mt-8 rounded-2xl border border-white/[0.07] bg-base-900/50 p-6 backdrop-blur-sm"
     >
-      <div className="mb-4 flex items-center gap-2">
-        <Globe className="h-4 w-4 text-accent-400 animate-pulse" />
-        <span className="text-xs font-semibold uppercase tracking-wider text-accent-400">
+      <div className="mb-5 flex items-center gap-2">
+        <Globe className="h-3.5 w-3.5 text-accent-400 animate-pulse" />
+        <span className="text-xs font-semibold uppercase tracking-wider text-accent-400 font-mono">
           Researching {company}
         </span>
       </div>
@@ -92,23 +94,23 @@ function ResearchProgress({ company }: { company: string }) {
             <motion.div
               key={i}
               initial={{ opacity: 0, x: -8 }}
-              animate={{ opacity: i <= activeStep ? 1 : 0.3, x: 0 }}
+              animate={{ opacity: i <= activeStep ? 1 : 0.25, x: 0 }}
               transition={{ delay: i * 0.06 }}
               className="flex items-start gap-3"
             >
-              {/* Icon */}
               <div className="mt-0.5 shrink-0">
                 {done ? (
                   <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                 ) : active ? (
                   <Loader2 className="h-4 w-4 animate-spin text-accent-400" />
                 ) : (
-                  <Circle className="h-4 w-4 text-slate-700" />
+                  <Circle className="h-4 w-4 text-white/15" />
                 )}
               </div>
-              {/* Text */}
               <div>
-                <p className={`text-sm font-medium ${done ? "text-slate-400 line-through" : active ? "text-slate-100" : "text-slate-600"}`}>
+                <p className={`text-sm font-medium ${
+                  done ? "text-white/30 line-through" : active ? "text-white/85" : "text-white/25"
+                }`}>
                   {step.label}
                 </p>
                 <AnimatePresence>
@@ -117,7 +119,7 @@ function ResearchProgress({ company }: { company: string }) {
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: "auto" }}
                       exit={{ opacity: 0, height: 0 }}
-                      className="mt-0.5 text-xs text-slate-500"
+                      className="mt-0.5 text-xs text-white/35"
                     >
                       {step.sublabel}
                     </motion.p>
@@ -129,7 +131,7 @@ function ResearchProgress({ company }: { company: string }) {
         })}
       </div>
 
-      <p className="mt-5 text-[11px] text-slate-600">
+      <p className="mt-5 text-[11px] text-white/20 font-mono">
         This one-time research takes 10–20 s and makes every question company-specific.
       </p>
     </motion.div>
@@ -141,7 +143,18 @@ function ResearchProgress({ company }: { company: string }) {
 export default function StartInterview() {
   const location = useLocation();
   const navigate = useNavigate();
-  const resume = (location.state as { resume?: Resume } | null)?.resume;
+
+  // Resume from navigation state (fresh) or localStorage (after refresh / direct nav)
+  const stateResume = (location.state as { resume?: Resume } | null)?.resume;
+  const [resume, setResume] = useState<Resume | null>(() => {
+    if (stateResume) return stateResume;
+    try {
+      const raw = localStorage.getItem("interviewos_resume");
+      return raw ? (JSON.parse(raw) as Resume) : null;
+    } catch {
+      return null;
+    }
+  });
 
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("Software Engineer");
@@ -150,10 +163,10 @@ export default function StartInterview() {
 
   if (!resume) {
     return (
-      <div className="mx-auto max-w-xl px-6 py-24 text-center">
-        <p className="text-slate-400">Upload a resume first to start an interview.</p>
-        <Button className="mt-6" onClick={() => navigate("/resume")}>
-          Go to resume upload
+      <div className="mx-auto max-w-xl px-6 py-24 text-center pt-24">
+        <p className="text-white/40 mb-6 text-sm">No resume found. Upload your resume first to start an interview.</p>
+        <Button variant="outline" onClick={() => navigate("/resume")}>
+          Upload resume
         </Button>
       </div>
     );
@@ -182,39 +195,61 @@ export default function StartInterview() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-16">
-      <h1 className="font-display text-3xl font-semibold">Where are you interviewing?</h1>
-      <p className="mt-2 text-sm text-slate-400">
-        The Company Research Agent will scrape interview intelligence and build
-        a personalised question plan before your first question.
-      </p>
+    <div className="mx-auto max-w-2xl px-6 py-10 pt-24">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="mb-8"
+      >
+        <p className="text-xs text-white/25 font-mono mb-2">Step 2 of 2</p>
+        <h1 className="font-display text-2xl font-bold text-white/90 tracking-tight">Where are you interviewing?</h1>
+        <p className="mt-1.5 text-sm text-white/35 leading-relaxed">
+          The Company Research Agent will build a personalized question plan based on your target company and role.
+        </p>
+      </motion.div>
+
+      {/* Resume pill */}
+      <div className="mb-6 flex items-center gap-3 rounded-xl border border-white/6 bg-white/3 px-4 py-2.5">
+        <span className="text-[11px] text-white/30 font-mono">resume:</span>
+        <span className="text-xs font-medium text-white/55 flex-1 truncate font-mono">
+          {resume.original_filename}
+        </span>
+        <button
+          className="text-xs text-accent-400 hover:text-accent-300 transition-colors font-medium"
+          onClick={() => navigate("/resume")}
+        >
+          Change
+        </button>
+      </div>
 
       <AnimatePresence mode="wait">
         {!loading ? (
           <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <Card className="mt-8">
+            <Card variant="elevated">
               <div className="flex flex-col gap-5">
                 <div>
                   <Input
                     label="Target company"
                     placeholder="Type any company name…"
+                    id="start-company"
                     value={company}
                     onChange={(e) => setCompany(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleStart()}
                   />
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-3 flex flex-wrap gap-1.5">
                     {SUGGESTED_COMPANIES.map((c) => (
                       <button
                         key={c}
                         type="button"
                         onClick={() => setCompany(c)}
-                        className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors ${
+                        className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-all duration-200 ${
                           company === c
-                            ? "border-accent-500/60 bg-accent-500/10 text-accent-400"
-                            : "border-base-600 bg-base-900 text-slate-300 hover:border-accent-500/50 hover:text-accent-400"
+                            ? "border-accent-500/40 bg-accent-500/8 text-accent-400"
+                            : "border-white/8 bg-white/3 text-white/40 hover:border-white/15 hover:text-white/60"
                         }`}
                       >
-                        <Building2 className="h-3 w-3" /> {c}
+                        <Building2 className="h-2.5 w-2.5" /> {c}
                       </button>
                     ))}
                   </div>
@@ -223,22 +258,31 @@ export default function StartInterview() {
                 <Input
                   label="Target role"
                   placeholder="e.g. Senior Backend Engineer"
+                  id="start-role"
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
                 />
 
-                {error && <p className="text-sm text-red-400">{error}</p>}
+                {error && (
+                  <div className="rounded-lg bg-red-500/8 border border-red-500/20 px-3 py-2">
+                    <p className="text-xs text-red-400">{error}</p>
+                  </div>
+                )}
 
-                <Button size="lg" loading={loading} onClick={handleStart} className="mt-2">
-                  <>
-                    <Sparkles className="h-4 w-4" /> Start interview
-                  </>
+                <Button size="lg" loading={loading} onClick={handleStart} className="w-full gap-2">
+                  <Sparkles className="h-4 w-4" /> Start interview
                 </Button>
               </div>
             </Card>
           </motion.div>
         ) : (
-          <motion.div key="progress" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <motion.div key="progress" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative z-10">
+            {/* 3D background element */}
+            <div className="absolute inset-0 -z-10 scale-150 pointer-events-none opacity-40">
+              <View className="w-full h-full pointer-events-none">
+                <OrbitalRings />
+              </View>
+            </div>
             <ResearchProgress company={company} />
           </motion.div>
         )}

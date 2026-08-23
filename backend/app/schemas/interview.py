@@ -62,6 +62,9 @@ class QuestionResponse(BaseModel):
     question_type: str = "voice"                          # "voice" | "coding"
     coding_problem: CodingProblemSchema | None = None     # populated for coding questions
     mcq_data: dict | None = None
+    # Populated when the question has already been answered (used for session resume on refresh)
+    answer_text: str | None = None
+    answer_evaluation: dict | None = None
 
     class Config:
         from_attributes = True

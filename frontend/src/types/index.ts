@@ -82,8 +82,12 @@ export interface Question {
   text: string;
   is_followup: boolean;
   order_index: number;
-  question_type: "voice" | "coding";       // ← NEW
-  coding_problem?: CodingProblem | null;    // ← NEW (set when question_type === "coding")
+  question_type: "voice" | "coding" | "mcq";   // ← includes mcq
+  coding_problem?: CodingProblem | null;    // ← set when question_type === "coding"
+  mcq_data?: { options: string[]; correct_option?: string; explanation?: string } | null;
+  // Populated when the question was already answered (used to restore transcript on refresh)
+  answer_text?: string | null;
+  answer_evaluation?: Record<string, unknown> | null;
 }
 
 export interface Evaluation {

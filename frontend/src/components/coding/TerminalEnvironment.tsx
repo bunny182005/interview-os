@@ -19,7 +19,7 @@ export function TerminalEnvironment() {
       theme: {
         background: "#0f172a", // slate-900
         foreground: "#cbd5e1", // slate-300
-        cursor: "#8b5cf6", // violet-500
+        cursor: "#06b6d4", // cyan-500
       },
       fontFamily: '"Fira Code", monospace',
       fontSize: 13,

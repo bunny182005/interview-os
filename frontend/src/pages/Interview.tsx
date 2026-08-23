@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Code2, Loader2, Sparkles } from "lucide-react";
+import {
+  Code2, Loader2, Sparkles, ChevronDown, CheckCircle2, XCircle,
+  AlertCircle, BarChart2, Lock,
+} from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -9,7 +12,6 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { VoiceControls } from "@/components/ui/VoiceControls";
 import { CodingEnvironment } from "@/components/coding/CodingEnvironment";
 import { McqEnvironment } from "@/components/mcq/McqEnvironment";
-import { VoiceVisualiser } from "@/components/interview/VoiceVisualiser";
 import { interviewApi, reportApi } from "@/api/endpoints";
 import { extractErrorMessage } from "@/api/client";
 import { useVoiceInterview } from "@/lib/useVoiceInterview";
@@ -65,6 +67,10 @@ export default function Interview() {
   const [completed, setCompleted] = useState(false);
   const [pendingTranscript, setPendingTranscript] = useState("");
 
+  // Scores hidden during interview — revealed only after completion
+  const [scoresRevealed, setScoresRevealed] = useState(false);
+
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const bottomRef = useRef<HTMLDivElement>(null);
   const voice = useVoiceInterview(sessionId);
 
@@ -80,9 +86,31 @@ export default function Interview() {
         ]);
         setStage(sessionRes.data.current_stage);
         setDifficulty(sessionRes.data.current_difficulty);
+
         const questions = questionsRes.data;
-        if (questions.length > 0) {
-          setCurrentQuestion(questions[questions.length - 1]);
+        const sessionStatus = sessionRes.data.status;
+
+        // Rebuild transcript from already-answered questions (supports refresh/resume)
+        const answered = questions.filter((q) => q.answer_text != null);
+        const restoredTranscript: TranscriptTurn[] = answered.map((q) => ({
+          question: q,
+          answerText: q.answer_text as string,
+          evaluation: (q.answer_evaluation ?? {}) as unknown as Evaluation,
+          isCoding: q.question_type === "coding",
+        }));
+        if (restoredTranscript.length > 0) {
+          setTranscript(restoredTranscript);
+        }
+
+        if (sessionStatus === "completed") {
+          setCompleted(true);
+          setCurrentQuestion(null);
+        } else {
+          // Current question = last unanswered question
+          const unanswered = questions.filter((q) => q.answer_text == null);
+          if (unanswered.length > 0) {
+            setCurrentQuestion(unanswered[unanswered.length - 1]);
+          }
         }
       } catch (err) {
         setError(extractErrorMessage(err));
@@ -270,6 +298,10 @@ export default function Interview() {
             Coding Round
           </Badge>
           <Badge tone={difficultyTone[difficulty] ?? "neutral"}>{difficulty}</Badge>
+          <span className="ml-auto flex items-center gap-1.5 text-xs text-amber-400/70">
+            <Lock className="h-3 w-3" />
+            Scores revealed after interview
+          </span>
         </div>
         <div className="flex-1 overflow-hidden">
           <CodingEnvironment
@@ -305,7 +337,13 @@ export default function Interview() {
           {STAGE_ICONS[stage] && <span className="text-base">{STAGE_ICONS[stage]}</span>}
           <Badge tone="accent">{STAGE_LABELS[stage] ?? stage}</Badge>
         </div>
-        <Badge tone={difficultyTone[difficulty] ?? "neutral"}>{difficulty}</Badge>
+        <div className="flex items-center gap-3">
+          <span className="flex items-center gap-1.5 text-xs text-amber-400/70">
+            <Lock className="h-3 w-3" />
+            Scores hidden until end
+          </span>
+          <Badge tone={difficultyTone[difficulty] ?? "neutral"}>{difficulty}</Badge>
+        </div>
       </div>
       <ProgressBar value={Math.min(answeredCount, 20)} max={20} />
 
@@ -314,7 +352,8 @@ export default function Interview() {
           <div key={turn.question.id} className="flex flex-col gap-3">
             <TranscriptQuestion text={turn.question.text} isFollowup={turn.question.is_followup} />
             <TranscriptAnswer text={turn.answerText} isCoding={turn.isCoding} />
-            <EvaluationStrip evaluation={turn.evaluation} isCoding={turn.isCoding} />
+            {/* Quiet status only during interview — no numeric scores */}
+            <QuietStatusStrip evaluation={turn.evaluation} isCoding={turn.isCoding} />
           </div>
         ))}
 
@@ -336,16 +375,67 @@ export default function Interview() {
         </AnimatePresence>
 
         {completed && (
-          <Card className="text-center">
-            <Sparkles className="mx-auto h-6 w-6 text-accent-400" />
-            <p className="mt-3 font-display text-xl font-semibold">Interview complete</p>
-            <p className="mt-1 text-sm text-slate-400">
-              The Report Generation Agent is ready to synthesize your results.
-            </p>
-            <Button className="mt-5" size="lg" loading={finishing} onClick={handleFinish}>
-              View my report
-            </Button>
-          </Card>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="flex flex-col gap-4"
+          >
+            <Card className="text-center">
+              <Sparkles className="mx-auto h-6 w-6 text-accent-400" />
+              <p className="mt-3 font-display text-xl font-semibold">Interview complete!</p>
+              <p className="mt-1 text-sm text-slate-400">
+                Great work. View the full report for detailed feedback and your hiring recommendation.
+              </p>
+              <Button className="mt-5" size="lg" loading={finishing} onClick={handleFinish}>
+                View my report
+              </Button>
+            </Card>
+
+            {/* Deferred score reveal — collapsible */}
+            <div className="rounded-2xl border border-white/8 bg-base-900/60 backdrop-blur">
+              <button
+                className="flex w-full items-center justify-between px-5 py-4 text-left transition-colors hover:bg-white/[0.02]"
+                onClick={() => setScoresRevealed((p) => !p)}
+              >
+                <div className="flex items-center gap-2.5">
+                  <BarChart2 className="h-4 w-4 text-accent-400" />
+                  <span className="text-sm font-semibold text-slate-200">
+                    Review your scores ({transcript.length} questions)
+                  </span>
+                </div>
+                <ChevronDown
+                  className={`h-4 w-4 text-slate-500 transition-transform duration-200 ${
+                    scoresRevealed ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              <AnimatePresence initial={false}>
+                {scoresRevealed && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.22 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="flex flex-col gap-5 border-t border-white/8 px-5 pb-5 pt-4">
+                      {transcript.map((turn, i) => (
+                        <div key={turn.question.id} className="flex flex-col gap-2">
+                          <p className="text-xs font-medium text-slate-500">
+                            Q{i + 1}{turn.isCoding ? " · Coding" : ""}{" "}
+                            <span className="text-slate-400">
+                              — {turn.question.text.slice(0, 90)}{turn.question.text.length > 90 ? "…" : ""}
+                            </span>
+                          </p>
+                          <EvaluationStrip evaluation={turn.evaluation} isCoding={turn.isCoding} />
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </motion.div>
         )}
 
         <div ref={bottomRef} />
@@ -404,11 +494,11 @@ function TranscriptAnswer({ text, isCoding }: { text: string; isCoding?: boolean
     <div className="flex justify-end gap-3">
       <div className={`max-w-xl rounded-2xl rounded-tr-sm border px-4 py-3 ${
         isCoding
-          ? "bg-violet-500/10 border-violet-500/20"
+          ? "bg-cyan-500/10 border-cyan-500/20"
           : "bg-accent-500/10 border-accent-500/20"
       }`}>
         {isCoding && (
-          <p className="mb-1 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-violet-400">
+          <p className="mb-1 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-cyan-400">
             <Code2 className="h-3 w-3" /> Code submission
           </p>
         )}
@@ -430,6 +520,68 @@ const RELEVANCE_STYLES: Record<string, { label: string; className: string }> = {
   SKIPPED:               { label: "Skipped",     className: "text-slate-500" },
 };
 
+/**
+ * Shown DURING the interview — only ✓/✗, no numeric scores.
+ */
+function QuietStatusStrip({
+  evaluation,
+  isCoding,
+}: {
+  evaluation: TranscriptTurn["evaluation"];
+  isCoding?: boolean;
+}) {
+  if (isCoding) {
+    const ev = evaluation as CodeEvaluation;
+    const allPassed = ev.tests_passed === ev.tests_total && ev.tests_total > 0;
+    const hasError = (ev as any).execution_service_error;
+    return (
+      <div className="ml-10 flex items-center gap-2 text-xs">
+        {hasError ? (
+          <span className="flex items-center gap-1 text-amber-400">
+            <AlertCircle className="h-3.5 w-3.5" />
+            Execution error (not penalised)
+          </span>
+        ) : allPassed ? (
+          <span className="flex items-center gap-1 text-emerald-400">
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            {ev.tests_passed}/{ev.tests_total} tests passed
+          </span>
+        ) : (
+          <span className="flex items-center gap-1 text-red-400">
+            <XCircle className="h-3.5 w-3.5" />
+            {ev.tests_passed}/{ev.tests_total} tests passed
+          </span>
+        )}
+        <span className="text-slate-700">·</span>
+        <span className="text-slate-600">score hidden</span>
+      </div>
+    );
+  }
+
+  const ev = evaluation as Evaluation;
+  const answered = ev.answers_current_question;
+  return (
+    <div className="ml-10 flex items-center gap-2 text-xs">
+      {answered ? (
+        <span className="flex items-center gap-1 text-emerald-400">
+          <CheckCircle2 className="h-3.5 w-3.5" />
+          Answered
+        </span>
+      ) : (
+        <span className="flex items-center gap-1 text-amber-400">
+          <AlertCircle className="h-3.5 w-3.5" />
+          Partially addressed
+        </span>
+      )}
+      <span className="text-slate-700">·</span>
+      <span className="text-slate-600">score hidden</span>
+    </div>
+  );
+}
+
+/**
+ * Full evaluation strip shown AFTER interview completes (inside the collapsible panel).
+ */
 function EvaluationStrip({
   evaluation,
   isCoding,
@@ -440,8 +592,8 @@ function EvaluationStrip({
   if (isCoding) {
     const ev = evaluation as CodeEvaluation;
     return (
-      <div className="ml-10 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-        <span className="font-semibold text-violet-400">Score: {ev.overall_score}/100</span>
+      <div className="flex flex-wrap items-center gap-3 rounded-lg bg-white/[0.03] px-3 py-2 text-xs text-slate-500">
+        <span className="font-semibold text-cyan-400">Score: {ev.overall_score}/100</span>
         <span>•</span>
         <span className="text-emerald-400">
           {ev.tests_passed}/{ev.tests_total} tests passed
@@ -453,7 +605,7 @@ function EvaluationStrip({
         {ev.feedback && (
           <>
             <span>•</span>
-            <span className="truncate max-w-xs">{ev.feedback}</span>
+            <span className="text-slate-400">{ev.feedback}</span>
           </>
         )}
       </div>
@@ -466,8 +618,8 @@ function EvaluationStrip({
   const isOffTopic = !ev.answers_current_question && classification !== "DIRECTLY_RELEVANT";
 
   return (
-    <div className="ml-10 flex flex-col gap-2 text-xs">
-      <div className="flex flex-wrap items-center gap-3 text-slate-500">
+    <div className="flex flex-col gap-2 text-xs">
+      <div className="flex flex-wrap items-center gap-3 rounded-lg bg-white/[0.03] px-3 py-2 text-slate-500">
         <span className="font-semibold text-accent-400">Score: {ev.overall_score}/100</span>
         <span>•</span>
         <span className={`font-medium ${relevanceStyle.className}`}>{relevanceStyle.label}</span>
@@ -478,7 +630,7 @@ function EvaluationStrip({
           </>
         )}
         <span>•</span>
-        <span>{ev.feedback}</span>
+        <span className="text-slate-400">{ev.feedback}</span>
       </div>
 
       {isOffTopic && (

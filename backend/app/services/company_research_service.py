@@ -126,8 +126,17 @@ Respond with ONLY a single valid JSON object:
   "rounds": ["string", ...],
   "focus_areas": ["string", ...],
   "commonly_asked_questions": ["string (natural language question)", ...],
+  "real_coding_questions_reported": [
+    "Exact or near-exact coding question titles reported by real interviewees (e.g. 'Flatten Binary Tree to Linked List', 'LRU Cache', 'Find all permutations of a string'). Extract verbatim from snippets where possible."
+  ],
   "coding_problems": [
-    { "title": "string", "difficulty": "easy|medium|hard", "topic": "string", "frequency": "high|medium|low" }
+    {
+      "title": "string — exact LeetCode-style title or close variant",
+      "difficulty": "easy|medium|hard",
+      "topic": "string (e.g. 'Dynamic Programming', 'Graph BFS', 'Sliding Window')",
+      "frequency": "high|medium|low",
+      "description_hint": "string — 1-2 sentence description of what the problem asks"
+    }
   ],
   "mcq_questions": [
     { "question": "string", "options": ["A", "B", "C", "D"], "correct_option": "string", "explanation": "string" }
@@ -145,7 +154,8 @@ Respond with ONLY a single valid JSON object:
 Rules:
 - Use web snippets as the primary source; supplement with training knowledge.
 - commonly_asked_questions: at least 8 real natural-language questions.
-- coding_problems: EXACTLY 2 actual problems or close variants known for this company.
+- real_coding_questions_reported: Extract ANY coding question titles mentioned in the snippets verbatim. This is the most important field — include everything you find. If snippets mention specific problems by name, include them.
+- coding_problems: EXACTLY 6-8 distinct, well-known problems confirmed asked at this company across different difficulty levels and topics. Prioritize problems from the snippets; supplement with your knowledge. Include problems from a VARIETY of topics (arrays, trees, graphs, DP, strings, etc.) — do NOT list 6 array problems.
 - mcq_questions: EXACTLY 10 multiple-choice questions relevant to this company's technical stack or core CS concepts.
 - cs_fundamentals: list 5-10 core computer science concepts that this company tests heavily.
 - technical_emphasis: technologies / domains this company cares about most.
@@ -200,6 +210,10 @@ def research(company: str, role: str) -> dict:
         f'"{company}" software engineer interview leetcode coding problems frequently asked site:leetcode.com/discuss',
         f'"{company}" {role} interview experience site:geeksforgeeks.org OR site:careercup.com OR site:interviewbit.com',
         f'"{company}" technical interview rounds process system design behavioral',
+        # Coding-specific queries to surface real problem names from community reports
+        f'"{company}" coding interview questions asked 2023 2024 site:reddit.com/r/cscareerquestions OR site:reddit.com/r/leetcode',
+        f'"{company}" {role} interview leetcode problems list OA online assessment',
+        f'"{company}" interview "asked me" OR "they asked" coding problem algorithm data structure',
     ]
 
     all_snippets: list[str] = []

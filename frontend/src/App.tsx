@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router-dom";
 import { Navbar } from "@/components/layout/Navbar";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { GlobalCanvas } from "@/components/3d/GlobalCanvas";
 import Landing from "@/pages/Landing";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
@@ -13,12 +14,15 @@ import Report from "@/pages/Report";
 export default function App() {
   return (
     <div className="min-h-screen">
+      {/* The GlobalCanvas provides the WebGL context for all <View> components across pages */}
+      <GlobalCanvas />
+      
       <Navbar />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-
+        
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/resume" element={<ResumeUpload />} />

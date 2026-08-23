@@ -27,7 +27,7 @@ function ScorePill({ label, value, max = 100, color = "accent" }: {
   color?: "accent" | "emerald" | "amber" | "red";
 }) {
   const cls = {
-    accent:  "bg-violet-500/15 text-violet-300 border-violet-500/30",
+    accent:  "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
     emerald: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
     amber:   "bg-amber-500/15 text-amber-300 border-amber-500/30",
     red:     "bg-red-500/15 text-red-300 border-red-500/30",
@@ -515,8 +515,8 @@ export function CodingEnvironment({ question, sessionId, onSubmit }: CodingEnvir
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between border-b border-white/8 bg-base-950/80 px-5 py-3 backdrop-blur">
         <div className="flex items-center gap-3">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-violet-500/20">
-            <Code2 className="h-4 w-4 text-violet-400" />
+          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-cyan-500/20">
+            <Code2 className="h-4 w-4 text-cyan-400" />
           </div>
           <div>
             <h2 className="text-sm font-semibold text-slate-100">{problem.title}</h2>
@@ -594,7 +594,7 @@ export function CodingEnvironment({ question, sessionId, onSubmit }: CodingEnvir
               <ul className="space-y-1">
                 {problem.constraints.map((c, i) => (
                   <li key={i} className="flex gap-2 text-xs text-slate-400">
-                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-violet-500" />
+                    <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-500" />
                     {c}
                   </li>
                 ))}
@@ -636,7 +636,7 @@ export function CodingEnvironment({ question, sessionId, onSubmit }: CodingEnvir
                 {theme === "vs-dark" ? "Light Theme" : "Dark Theme"}
               </button>
             </div>
-            <span className="text-xs text-slate-600">Select language then write your solution</span>
+            <span className="ml-auto text-xs text-slate-600">Write a complete program — with imports, main(), and stdin reading</span>
           </div>
 
           {/* Monaco editor */}
@@ -645,7 +645,7 @@ export function CodingEnvironment({ question, sessionId, onSubmit }: CodingEnvir
           </div>
 
           {/* Bottom panel: Tabs */}
-          <div className="flex flex-col border-t border-white/8 bg-base-950/50" style={{ minHeight: "280px" }}>
+          <div className="flex flex-col border-t border-white/8 bg-base-950/50" style={{ height: "40vh", minHeight: "220px", maxHeight: "480px" }}>
             <div className="flex border-b border-white/8">
               {/* Tab: Test Cases */}
               <button
@@ -689,9 +689,9 @@ export function CodingEnvironment({ question, sessionId, onSubmit }: CodingEnvir
 
               {/* ── Test Cases Tab ─────────────────────────────────────────────── */}
               {activeTab === "tests" && (
-                <div className="flex h-full flex-col overflow-y-auto p-3 gap-3">
-                  {/* Run button + approach */}
-                  <div className="flex items-start gap-3 shrink-0">
+                <div className="flex h-full flex-col overflow-hidden">
+                  {/* Run button + approach — always visible */}
+                  <div className="flex items-start gap-3 shrink-0 px-3 pt-3 pb-2">
                     <button
                       id="coding-run-btn"
                       onClick={handleRun}
@@ -710,23 +710,25 @@ export function CodingEnvironment({ question, sessionId, onSubmit }: CodingEnvir
                     />
                   </div>
 
-                  {/* Results */}
-                  {isRunning && (
-                    <div className="flex items-center gap-2 text-xs text-slate-500 animate-pulse">
-                      <Cpu className="h-3.5 w-3.5" />
-                      Executing against test cases…
-                    </div>
-                  )}
+                  {/* Scrollable results area */}
+                  <div className="flex-1 overflow-y-auto px-3 pb-3 space-y-2">
+                    {isRunning && (
+                      <div className="flex items-center gap-2 text-xs text-slate-500 animate-pulse py-1">
+                        <Cpu className="h-3.5 w-3.5" />
+                        Executing against test cases…
+                      </div>
+                    )}
 
-                  {runTestsResult && !isRunning && (
-                    <RunTestsPanel result={runTestsResult} />
-                  )}
+                    {runTestsResult && !isRunning && (
+                      <RunTestsPanel result={runTestsResult} />
+                    )}
 
-                  {!runTestsResult && !isRunning && (
-                    <div className="flex flex-1 items-center justify-center text-xs text-slate-600">
-                      Click "Run Code" to execute against all visible test cases
-                    </div>
-                  )}
+                    {!runTestsResult && !isRunning && (
+                      <div className="flex items-center justify-center py-8 text-xs text-slate-600">
+                        Click "Run Code" to execute against all visible test cases
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 

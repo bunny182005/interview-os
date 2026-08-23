@@ -35,53 +35,62 @@ _PROBLEM_PROMPT = """\
 You are the Coding Question Agent for an AI mock interview platform.
 
 Generate a COMPLETE, well-specified coding problem for the given company and difficulty.
+The problem MUST be based on problems that have actually been reported by real interviewees
+at this company (provided in the prompt). Use them as your PRIMARY source.
 
 REQUIREMENTS:
 - description: clear, unambiguous, self-contained — no references to external resources.
 - Provide 2–3 public examples with input, output, and explanation.
-- Provide EXACTLY 6–8 test_cases covering ALL of:
+- Provide EXACTLY 8–10 test_cases covering ALL of:
     * 2–3 visible (is_hidden: false) normal cases matching the examples
-    * 1–2 visible EDGE CASES: empty input, single element, all-same, boundary values
-    * 2–3 hidden (is_hidden: true) stress/corner cases for submission evaluation
-- starter_code: correct function signatures for python, java, javascript, cpp, go.
-  Java starter_code must be a bare `class Solution { public <ReturnType> <method>(...) { } }` — NO main().
+    * 2–3 visible EDGE CASES: empty input, single element, all-same, boundary values, negative numbers
+    * 3–4 hidden (is_hidden: true) stress/corner cases for submission evaluation (large input, worst-case, adversarial)
+- starter_code: FULL IDE-style code files for each language. Candidates write COMPLETE programs, not just method stubs.
+  Each starter_code entry must be a self-contained file that:
+    * Python: full file with imports at top, a solution function, and a __main__ block that reads from stdin and calls the function.
+    * Java: a full class with proper package-less structure, a Solution class with the method, and a Main class with main() that reads stdin.
+    * JavaScript: full Node.js file with require statements if needed, solution function, and readline-based stdin reading.
+    * C++: full C++ file with #include statements, a solution function, and a main() function.
+    * Go: full Go file with package main, imports, solution function, and main() function.
+  DO NOT generate bare function stubs like 'def solution(s): pass'. Generate the FULL file a developer would write in their IDE.
 - time_limit_minutes: easy=10, medium=20, hard=30. Use the value for the given difficulty.
 - topics: 2–4 algorithmic topics.
-- function_signature: JSON object describing the function to be called.
-  Example: { "method": "solution", "return_type": "int", "params": [{"name": "s", "type": "String"}] }
+- function_signature: JSON object describing the primary solution function.
+  Example: {{ "method": "solution", "return_type": "int", "params": [{{"name": "s", "type": "String"}}] }}
 - reference_solution: a CORRECT, STANDALONE Python script. It MUST read from `sys.stdin`, parse the input, call the solution function, and print the result to `sys.stdout`.
-  CRITICAL: The reference_solution MUST be a complete runnable script, not just a function definition. It MUST produce the EXACT expected_output for every test_case input.
+  CRITICAL: The reference_solution MUST be a complete runnable script that produces the EXACT expected_output for every test_case input.
+  CRITICAL for empty input: if stdin is empty or blank, the solution must handle it gracefully (return 0, "", or appropriate default — do NOT crash).
 
 Respond with ONLY valid JSON:
-{
+{{
   "title": "string",
   "description": "string",
   "constraints": ["string", ...],
   "examples": [
-    { "input": "string", "output": "string", "explanation": "string" }
+    {{ "input": "string", "output": "string", "explanation": "string" }}
   ],
   "test_cases": [
-    { "input": "string", "expected_output": "string", "is_hidden": false },
-    { "input": "string", "expected_output": "string", "is_hidden": true }
+    {{ "input": "string", "expected_output": "string", "is_hidden": false }},
+    {{ "input": "string", "expected_output": "string", "is_hidden": true }}
   ],
-  "starter_code": {
-    "python": "def solution(...):\\n    pass",
-    "java": "class Solution {\\n    public ... solution(...) {\\n        \\n    }\\n}",
-    "javascript": "var solution = function(...) {\\n    \\n};",
-    "cpp": "// Return the answer\\n",
-    "go": "func solution(...) ... {\\n    \\n}"
-  },
-  "function_signature": {
+  "starter_code": {{
+    "python": "import sys\\n\\ndef solution(s: str) -> int:\\n    # Write your solution here\\n    pass\\n\\nif __name__ == '__main__':\\n    line = sys.stdin.read().strip()\\n    print(solution(line))",
+    "java": "import java.util.Scanner;\\n\\nclass Solution {{\\n    public int solution(String s) {{\\n        // Write your solution here\\n        return 0;\\n    }}\\n}}\\n\\npublic class Main {{\\n    public static void main(String[] args) {{\\n        Scanner sc = new Scanner(System.in);\\n        String s = sc.hasNextLine() ? sc.nextLine() : \\\"\\\";\\n        Solution sol = new Solution();\\n        System.out.println(sol.solution(s));\\n    }}\\n}}",
+    "javascript": "const readline = require('readline');\\nconst rl = readline.createInterface({{ input: process.stdin }});\\nconst lines = [];\\nrl.on('line', l => lines.push(l));\\nrl.on('close', () => {{\\n    const s = lines[0] || '';\\n    console.log(solution(s));\\n}});\\n\\nfunction solution(s) {{\\n    // Write your solution here\\n}}",
+    "cpp": "#include <bits/stdc++.h>\\nusing namespace std;\\n\\nint solution(string s) {{\\n    // Write your solution here\\n    return 0;\\n}}\\n\\nint main() {{\\n    string s;\\n    getline(cin, s);\\n    cout << solution(s) << endl;\\n    return 0;\\n}}",
+    "go": "package main\\n\\nimport (\\n    \\"bufio\\"\\n    \\"fmt\\"\\n    \\"os\\"\\n    \\"strings\\"\\n)\\n\\nfunc solution(s string) int {{\\n    // Write your solution here\\n    return 0\\n}}\\n\\nfunc main() {{\\n    reader := bufio.NewReader(os.Stdin)\\n    s, _ := reader.ReadString('\\\\n')\\n    s = strings.TrimSpace(s)\\n    fmt.Println(solution(s))\\n}}"
+  }},
+  "function_signature": {{
     "method": "solution",
     "return_type": "int",
-    "params": [{"name": "s", "type": "String"}]
-  },
+    "params": [{{"name": "s", "type": "String"}}]
+  }},
   "time_limit_minutes": 20,
   "topics": ["string", ...],
   "difficulty": "easy|medium|hard",
   "approach_hint": "string — one-line hint",
-  "reference_solution": "import sys\\n\\ndef solution(s):\\n    return sum(1 for c in s if c in 'AEIOUaeiou')\\n\\nif __name__ == '__main__':\\n    print(solution(sys.stdin.read().strip()))"
-}"""
+  "reference_solution": "import sys\\n\\ndef solution(s):\\n    return sum(1 for c in s if c in 'AEIOUaeiou')\\n\\nif __name__ == '__main__':\\n    line = sys.stdin.read().strip()\\n    print(solution(line))"
+}}"""
 
 
 # ── Test case validation ───────────────────────────────────────────────────────
@@ -197,10 +206,9 @@ def select_problem(
     company_name = company_intel.get("company_name", "the target company")
     diff_label   = difficulty if difficulty in {"easy", "medium", "hard"} else "medium"
 
-    # ── 1. Curated company problem bank ──────────────────────────────────────
+    # ── 1. Curated company problem bank (fallback seed) ───────────────────────
     bank_problems = get_company_problems_by_difficulty(company_name, diff_label)
     if not bank_problems:
-        # Fallback: any difficulty from the same company
         bank_problems = get_company_problems(company_name)
 
     # Filter out already-asked titles
@@ -209,31 +217,61 @@ def select_problem(
         if p.get("title", "") not in previously_asked_titles
     ]
 
-    # ── 2. Web-research problems from company_intel ───────────────────────────
+    # ── 2. Primary source: web-research problems from company_intel ───────────
     intel_problems = company_intel.get("coding_problems", [])
     intel_problems = [
         p for p in intel_problems
         if (p.get("title") or str(p)) not in previously_asked_titles
     ]
 
-    # ── 3. Technical focus areas ──────────────────────────────────────────────
+    # ── 3. Raw question titles scraped from community reports ─────────────────
+    real_questions_reported = [
+        q for q in company_intel.get("real_coding_questions_reported", [])
+        if q not in previously_asked_titles
+    ]
+
+    # ── 4. Technical focus areas ──────────────────────────────────────────────
     tech_focus = (
         company_intel.get("technical_emphasis", [])
         or company_intel.get("focus_areas", [])
     )
 
     # ── Build LLM user prompt ─────────────────────────────────────────────────
-    bank_section = ""
-    if bank_problems:
-        bank_section = (
-            f"\n\nCURATED PROBLEMS FOR {company_name.upper()} "
-            f"(PREFER one of these — adapt or use directly):\n"
+    # Primary: intel problems with description hints
+    intel_section = ""
+    if intel_problems:
+        intel_section = (
+            f"\n\nPROBLEMS CONFIRMED ASKED AT {company_name.upper()} "
+            f"(PRIMARY SOURCE — choose one of these or a close variant):\n"
         )
-        for p in bank_problems[:6]:
+        for p in intel_problems[:8]:
+            desc_hint = p.get("description_hint", "")
+            intel_section += (
+                f"  - [{p.get('difficulty', 'medium').upper()}] {p['title']} "
+                f"| Topic: {p.get('topic', '?')} | Frequency: {p.get('frequency', '?')}"
+                f"{' | ' + desc_hint if desc_hint else ''}\n"
+            )
+
+    # Secondary: raw reported titles from community posts
+    reported_section = ""
+    if real_questions_reported:
+        reported_section = (
+            f"\n\nRAW CODING QUESTIONS REPORTED BY REAL INTERVIEWEES AT {company_name.upper()} "
+            f"(VERY HIGH PRIORITY — generate a complete problem spec based on one of these):\n"
+        )
+        for q in real_questions_reported[:10]:
+            reported_section += f"  - {q}\n"
+
+    # Tertiary: static curated bank
+    bank_section = ""
+    if bank_problems and not intel_problems and not real_questions_reported:
+        bank_section = (
+            f"\n\nFALLBACK CURATED PROBLEMS (only use if no intel/reported problems available):\n"
+        )
+        for p in bank_problems[:4]:
             bank_section += (
                 f"  - [{p['difficulty'].upper()}] {p['title']} "
-                f"| Topics: {', '.join(p['topics'])} "
-                f"| {p.get('description', '')}\n"
+                f"| Topics: {', '.join(p['topics'])}\n"
             )
 
     user_prompt = (
@@ -242,11 +280,16 @@ def select_problem(
         f"Time limit: {TIME_LIMITS[diff_label]} minutes\n"
         f"Company's technical emphasis: {tech_focus}\n"
         f"Problems already asked this session (DO NOT reuse): {previously_asked_titles}\n"
-        f"{bank_section}"
-        f"\nResearch-based company problems (secondary reference): {intel_problems[:8]}\n\n"
-        "Generate a complete coding problem following ALL requirements above. "
-        "If using a curated problem, write a fresh, complete problem spec — do NOT just repeat the title. "
-        "The reference_solution MUST be correct Python that produces the exact expected_output for every test case."
+        f"{intel_section}"
+        f"{reported_section}"
+        f"{bank_section}\n\n"
+        "INSTRUCTIONS:\n"
+        "1. Prioritize the PRIMARY SOURCE and RAW REPORTED questions above — these are real problems this company asks.\n"
+        "2. Pick ONE problem (or a close variant) and write a COMPLETE, self-contained problem spec.\n"
+        "3. Do NOT just list the title — write the full description, examples, constraints, and test cases.\n"
+        "4. Generate EXACTLY 8-10 test cases (mix of visible edge cases and hidden stress tests).\n"
+        "5. The reference_solution MUST be correct Python that produces exact expected_output for every test case.\n"
+        "6. The reference_solution MUST handle empty/blank stdin gracefully without crashing."
     )
 
     try:

@@ -164,23 +164,31 @@ public class Main {{
         java.util.Scanner scanner = new java.util.Scanner(System.in);
         Solution sol = new Solution();
 {parse_and_call}
-        System.out.println(result);
+        if (result != null) {{
+            System.out.println(result);
+        }} else {{
+            System.out.println("");
+        }}
     }}
 }}
 """
 
 # Per-type stdin parsing snippets
+# Every snippet guards with hasNextLine() to avoid NoSuchElementException on empty stdin.
 _JAVA_TYPE_PARSERS: dict[str, str] = {
-    "String":    "String {name} = scanner.nextLine();",
-    "int":       "int {name} = Integer.parseInt(scanner.nextLine().trim());",
-    "long":      "long {name} = Long.parseLong(scanner.nextLine().trim());",
-    "double":    "double {name} = Double.parseDouble(scanner.nextLine().trim());",
-    "boolean":   "boolean {name} = Boolean.parseBoolean(scanner.nextLine().trim());",
-    "char":      "char {name} = scanner.nextLine().trim().charAt(0);",
-    "int[]":     "String[] {name}Tokens = scanner.nextLine().trim().split(\",|\\\\s+\");\n"
-                 "        int[] {name} = new int[{name}Tokens.length];\n"
-                 "        for (int i = 0; i < {name}Tokens.length; i++) {{ {name}[i] = Integer.parseInt({name}Tokens[i].trim()); }}",
-    "String[]":  "String[] {name} = scanner.nextLine().trim().split(\",|\\\\s+\");",
+    "String":    "String {name} = scanner.hasNextLine() ? scanner.nextLine() : \"\";",
+    "int":       "int {name} = scanner.hasNextLine() ? Integer.parseInt(scanner.nextLine().trim()) : 0;",
+    "long":      "long {name} = scanner.hasNextLine() ? Long.parseLong(scanner.nextLine().trim()) : 0L;",
+    "double":    "double {name} = scanner.hasNextLine() ? Double.parseDouble(scanner.nextLine().trim()) : 0.0;",
+    "boolean":   "boolean {name} = scanner.hasNextLine() ? Boolean.parseBoolean(scanner.nextLine().trim()) : false;",
+    "char":      "char {name} = scanner.hasNextLine() ? scanner.nextLine().trim().charAt(0) : ' ';",
+    "int[]":     "int[] {name} = new int[0];\n"
+                 "        if (scanner.hasNextLine()) {{\n"
+                 "            String[] {name}Tokens = scanner.nextLine().trim().split(\",|\\\\s+\");\n"
+                 "            {name} = new int[{name}Tokens.length];\n"
+                 "            for (int i = 0; i < {name}Tokens.length; i++) {{ {name}[i] = Integer.parseInt({name}Tokens[i].trim()); }}\n"
+                 "        }}",
+    "String[]":  "String[] {name} = scanner.hasNextLine() ? scanner.nextLine().trim().split(\",|\\\\s+\") : new String[0];",
 }
 
 
@@ -252,7 +260,9 @@ def _wrap_java_code(source_code: str) -> str:
             "        String result = String.join(\",\", resultArr);"
         )
     else:
-        print_result = f"        {return_type} result = {call_expr};"
+        # For primitive types, box them to Object so the null-check in the template works.
+        # We cast to Object to allow the single null-check in the driver template.
+        print_result = f"        Object result = {call_expr};"
 
     parse_and_call = "\n".join(parse_lines) + "\n" + print_result
 

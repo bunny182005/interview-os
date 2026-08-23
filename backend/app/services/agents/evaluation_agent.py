@@ -410,18 +410,24 @@ Respond with ONLY a valid JSON object:
   "time_complexity_explanation": "string",
   "space_complexity_explanation": "string",
   "follow_up_questions": [
-    "Why did you choose this approach?",
-    "Can you optimise it further?",
-    "What is the time and space complexity?",
-    "How would this scale for N = 10^9?",
-    "What alternative approaches did you consider?"
+    "Generate 4–5 SPECIFIC, TECHNICAL follow-up questions about THIS candidate's actual solution.
+    DO NOT use generic questions like 'why did you choose this approach' or 'walk me through your code'.
+    Instead, ask about:
+    - The exact time and space complexity of THEIR specific implementation (e.g. 'Your solution runs in O(n log n) — can you reduce it to O(n)?')
+    - Specific edge cases their code might NOT handle (e.g. 'What happens if the input contains negative numbers?')
+    - How their solution would perform at extreme scale (e.g. 'If n reaches 10^8, how would you modify your approach?')
+    - A concrete optimization specific to their code (e.g. 'You used a nested loop here — what data structure could eliminate the inner loop?')
+    - A follow-up variant of the problem (e.g. 'Now solve it without extra space' or 'What if the array is sorted?')
+    Return exactly 4 strings in this array, not this instruction block."
   ],
-  "feedback": "string — 3–4 sentences of specific, actionable feedback"
+  "feedback": "string — 3–4 sentences of specific, actionable feedback referencing the candidate's actual code"
 }
 
 complexity_score: 100 = optimal, 70 = acceptable sub-optimal, 40 = brute force, 0 = no solution.
 code_quality_score: considers naming, structure, edge-case handling, comments.
-readability_score: considers formatting, variable clarity, logic flow.\
+readability_score: considers formatting, variable clarity, logic flow.
+
+CRITICAL: follow_up_questions must be SPECIFIC to the submitted code — not generic interview clichés.\
 """
 
 

@@ -1,16 +1,37 @@
 import { cn } from "@/lib/cn";
 
 const toneStyles: Record<string, string> = {
-  neutral: "bg-base-800 text-slate-300 border-base-600",
-  accent: "bg-accent-500/10 text-accent-400 border-accent-500/30",
-  success: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-  warning: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-  danger: "bg-red-500/10 text-red-400 border-red-500/30",
+  neutral:
+    "bg-white/5 text-white/60 border-white/10",
+  accent:
+    "bg-accent-500/10 text-accent-400 border-accent-500/20",
+  success:
+    "bg-emerald-500/8 text-emerald-400 border-emerald-500/15",
+  warning:
+    "bg-amber-500/8 text-amber-400 border-amber-500/15",
+  danger:
+    "bg-red-500/8 text-red-400 border-red-500/15",
+  cyan:
+    "bg-cyan-400/8 text-cyan-400 border-cyan-400/15",
 };
 
-export function Badge({ tone = "neutral", children }: { tone?: keyof typeof toneStyles; children: React.ReactNode }) {
+export function Badge({
+  tone = "neutral",
+  children,
+  className,
+}: {
+  tone?: keyof typeof toneStyles;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <span className={cn("inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium capitalize", toneStyles[tone])}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-wide capitalize",
+        toneStyles[tone],
+        className
+      )}
+    >
       {children}
     </span>
   );
