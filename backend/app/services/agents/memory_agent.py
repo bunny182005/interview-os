@@ -24,11 +24,16 @@ def update_memory(memory: dict, topic: str, evaluation: dict) -> dict:
         memory["concepts_discussed"].append(topic)
 
     score = evaluation.get("overall_score", 0)
-    if score >= 75 and topic not in memory["strong_topics"]:
-        memory["strong_topics"].append(topic)
+    if score >= 75:
+        if topic not in memory["strong_topics"]:
+            memory["strong_topics"].append(topic)
+        if topic in memory["weak_topics"]:
+            memory["weak_topics"].remove(topic)
     elif score < 50:
         if topic not in memory["weak_topics"]:
             memory["weak_topics"].append(topic)
+        if topic in memory["strong_topics"]:
+            memory["strong_topics"].remove(topic)
         feedback = evaluation.get("feedback")
         if feedback:
             memory["mistakes"].append({"topic": topic, "note": feedback})

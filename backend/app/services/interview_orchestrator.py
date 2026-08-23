@@ -129,14 +129,27 @@ def _generate_next_question(
 
 
 def _generate_coding_question(db: DBSession, session: InterviewSession) -> Question:
-    """Generate a coding round question with a full problem spec.
-
-    Round 1 → always medium difficulty (20 min)
-    Round 2 → always hard difficulty (40 min)
-    """
+    """Generate a coding round question with a full problem spec."""
     rounds_done = _coding_rounds_completed(session)
-    # Force difficulty per round: 1st round = medium, 2nd = hard
-    forced_difficulty = "medium" if rounds_done == 0 else "hard"
+
+    # Map the 5-level interview difficulty scale down to the 3-level coding scale.
+    _CODING_DIFFICULTY_MAP = {
+        "easy": "easy", "medium": "medium", "hard": "hard",
+        "senior": "hard", "staff": "hard",
+    }
+    base_difficulty = _CODING_DIFFICULTY_MAP.get(session.current_difficulty.value, "medium")
+
+    if rounds_done == 0:
+        forced_difficulty = base_difficulty
+    else:
+        # second round should be at least as hard as the first
+        order = ["easy", "medium", "hard"]
+        first_round_difficulty = next(
+            (q.difficulty.value for q in session.questions
+             if q.question_type == "coding" and q.difficulty.value in order),
+            "medium",
+        )
+        forced_difficulty = order[max(order.index(first_round_difficulty), order.index(base_difficulty))]
 
     problem = coding_question_agent.select_problem(
         company_intel=session.company_intel or {},
@@ -283,15 +296,25 @@ def submit_answer(
     db.add(answer)
 
     # ── Update memory & difficulty ────────────────────────────────────────────
-    session.memory = memory_agent.update_memory(session.memory, question.text[:120], evaluation)
+    session.memory = memory_agent.update_memory(
+        session.memory, 
+        evaluation.get("primary_topic") or question.text[:120], 
+        evaluation
+    )
     overall_score: int = evaluation.get("overall_score", 0)
+    prev_overall_score = None
+    if len(session.questions) > 1:
+        prev_q = session.questions[-2]
+        if prev_q.answer and prev_q.answer.evaluation:
+            prev_overall_score = prev_q.answer.evaluation.get("overall_score")
+            
     session.current_difficulty = DifficultyLevel(
-        difficulty_agent.next_difficulty(session.current_difficulty.value, overall_score)
+        difficulty_agent.next_difficulty(session.current_difficulty.value, overall_score, prev_overall_score)
     )
 
     # ── Follow-up check ───────────────────────────────────────────────────────
     followup_decision: dict = {"should_follow_up": False, "follow_up_question": None, "reason": None}
-    if not question.is_followup and overall_score >= 30:
+    if not question.is_followup:
         followup_decision = followup_agent.evaluate_followup_need(
             question.text, answer_text, session.current_difficulty.value
         )
@@ -338,7 +361,14 @@ def submit_answer(
         )
 
         if act == "complete":
-            session.status = SessionStatus.COMPLETED
+            # Guard: ensure behavioral isn't skipped if planned
+            if "behavioral" in session.plan.get("stages", []) and not any(q.stage == "behavioral" for q in session.questions):
+                act = "next_stage"
+                next_stage_str = "behavioral"
+                session.current_stage = next_stage_str
+                next_question = _generate_regular_question(db, session, resume)
+            else:
+                session.status = SessionStatus.COMPLETED
 
         elif act in ("next_stage", "coding_round"):
             # Determine next stage
@@ -346,7 +376,7 @@ def submit_answer(
                 next_stage_str = "coding_round"
             else:
                 next_stage_str = action.get("next_stage") or adaptive_stage_agent._find_next_in_plan(
-                    session.plan.get("stages", []), current_stage
+                    session.plan.get("stages", []), current_stage, main_questions_count
                 )
                 if not next_stage_str:
                     session.status = SessionStatus.COMPLETED
@@ -421,16 +451,23 @@ def submit_code_answer(
     # ── Memory + difficulty ───────────────────────────────────────────────────
     session.memory = memory_agent.update_memory(
         session.memory,
-        f"Coding Round: {problem.get('title', 'coding problem')}",
-        {"overall_score": code_eval.get("overall_score", 0)},
+        code_eval.get("primary_topic") or f"Coding Round: {problem.get('title', 'coding problem')}",
+        code_eval,
     )
     # Only adjust difficulty if we actually got real test results.
     # If execution_error=True the score is neutral (50) and should not affect difficulty.
     if not judge_result.get("execution_error", False):
+        prev_overall_score = None
+        if len(session.questions) > 1:
+            prev_q = session.questions[-2]
+            if prev_q.answer and prev_q.answer.evaluation:
+                prev_overall_score = prev_q.answer.evaluation.get("overall_score")
+                
         session.current_difficulty = DifficultyLevel(
             difficulty_agent.next_difficulty(
                 session.current_difficulty.value,
                 code_eval.get("overall_score", 0),
+                prev_overall_score,
             )
         )
 

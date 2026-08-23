@@ -160,14 +160,21 @@ def _deterministic_fallback(
 
 def _find_next_in_plan(stages: list[str], current: str, total_answered: int) -> str | None:
     """
-    Return the next stage from the plan.
-    Uses total_answered as index into the plan to determine position.
+    Walk the plan sequentially from the current stage rather than indexing
+    by raw question count, so extra/skipped questions in one stage cannot
+    desync the plan from what's actually been covered.
     """
-    if total_answered < len(stages):
-        candidate = stages[total_answered]
-        return candidate
-    # Exhausted the plan
-    return None
+    if current not in stages:
+        # current stage isn't in the plan (e.g. coding_round injected ad hoc) —
+        # fall back to positional lookup as a last resort
+        return stages[total_answered] if total_answered < len(stages) else None
+
+    # find the first occurrence of `current`, then walk forward past all
+    # consecutive occurrences of the same stage to find the next distinct one
+    i = stages.index(current)
+    while i < len(stages) and stages[i] == current:
+        i += 1
+    return stages[i] if i < len(stages) else None
 
 
 def _default_stages() -> list[str]:

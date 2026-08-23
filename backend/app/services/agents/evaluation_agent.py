@@ -362,6 +362,13 @@ def evaluate_answer(question: str, answer: str, stage: str, difficulty: str) -> 
         overall_score,
         cap,
     )
+    if overall_score < raw_llm_score and raw_llm_score > 0:
+        scale = overall_score / raw_llm_score
+        quality["technical_accuracy"] = int(quality.get("technical_accuracy", 0) * scale)
+        quality["completeness"]       = int(quality.get("completeness", 0) * scale)
+        quality["confidence"]         = int(quality.get("confidence", 0) * scale)
+        quality["communication"]      = int(quality.get("communication", 0) * scale)
+        quality["depth"]              = int(quality.get("depth", 0) * scale)
 
     return {
         # Primary scoring fields
@@ -378,7 +385,9 @@ def evaluate_answer(question: str, answer: str, stage: str, difficulty: str) -> 
         "answers_current_question": answers_current,
         "score_cap": cap,
         "reason_for_score_cap": reason_for_cap,
-        # Narrative fields
+        # Topic
+        "primary_topic": requirements.get("primary_topic"),
+        # Feedback fields
         "strengths": quality.get("strengths", []),
         "missing_requirements": quality.get("missing_requirements", []),
         "feedback": quality.get("feedback", ""),
