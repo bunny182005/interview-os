@@ -17,7 +17,7 @@ from app.models.user import User
 from app.models.interview import RevokedToken
 from app.schemas.auth import LoginRequest, RegisterRequest
 
-router = APIRouter()
+router = APIRouter(prefix="/api/auth", tags=["auth"])
 security_scheme = HTTPBearer(auto_error=False)
 
 
