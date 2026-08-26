@@ -377,11 +377,11 @@ export default function Interview() {
   // Full-screen coding environment
   if (isCodingQuestion && currentQuestion && sessionId && !completed) {
     return (
-      <div className="flex h-[calc(100vh-64px)] flex-col overflow-hidden">
+      <div className="flex h-screen flex-col overflow-hidden">
         {!isFullscreen && (
-          <div className="flex justify-between items-center bg-amber-500/90 text-black px-4 py-2 text-sm font-semibold z-50">
+          <div className="fixed top-0 left-0 right-0 z-50 flex justify-between items-center bg-amber-500/90 text-black px-4 py-2 text-sm font-semibold shadow-lg">
             <span>⚠️ Interview requires fullscreen mode.</span>
-            <button onClick={enterFullscreen} className="bg-black text-white px-3 py-1 rounded text-xs">
+            <button onClick={enterFullscreen} className="bg-black text-white px-3 py-1 rounded text-xs hover:bg-black/80 transition-colors">
               Re-enter Fullscreen
             </button>
           </div>
@@ -416,9 +416,9 @@ export default function Interview() {
     return (
       <div className="flex min-h-screen flex-col">
         {!isFullscreen && (
-          <div className="flex justify-between items-center bg-amber-500/90 text-black px-4 py-2 text-sm font-semibold z-50">
+          <div className="fixed top-0 left-0 right-0 z-50 flex justify-between items-center bg-amber-500/90 text-black px-4 py-2 text-sm font-semibold shadow-lg">
             <span>⚠️ Interview requires fullscreen mode.</span>
-            <button onClick={enterFullscreen} className="bg-black text-white px-3 py-1 rounded text-xs">
+            <button onClick={enterFullscreen} className="bg-black text-white px-3 py-1 rounded text-xs hover:bg-black/80 transition-colors">
               Re-enter Fullscreen
             </button>
           </div>
@@ -556,8 +556,8 @@ export default function Interview() {
 
       {/* Voice input panel */}
       {currentQuestion && !completed && !isCodingQuestion && (
-        <div className="sticky bottom-6 mt-8">
-          <Card className="shadow-2xl">
+        <div className="sticky bottom-0 pb-6 pt-12 mt-8 bg-gradient-to-t from-base-950 via-base-950/95 to-transparent">
+          <Card className="shadow-2xl border-white/10">
             {submitting ? (
               <div className="flex flex-col items-center gap-3 py-8">
                 <Loader2 className="h-7 w-7 animate-spin text-accent-400" />

@@ -76,6 +76,12 @@ export function McqEnvironment({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isSubmitting) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
 
       const key = e.key.toUpperCase();
       if (["A", "B", "C", "D"].includes(key)) {
