@@ -49,16 +49,12 @@ export function Navbar() {
         {/* Nav items */}
         {user && !isAuthRoute ? (
           <div className="flex items-center gap-1">
-            <div id="nav-dashboard">
-              <NavLink to="/dashboard" isActive={isActive("/dashboard")} icon={<LayoutDashboard className="h-3.5 w-3.5" />}>
-                Dashboard
-              </NavLink>
-            </div>
-            <div id="nav-resume">
-              <NavLink to="/resume" isActive={isActive("/resume")} icon={<FileText className="h-3.5 w-3.5" />}>
-                Resume
-              </NavLink>
-            </div>
+            <NavLink id="nav-dashboard" to="/dashboard" isActive={isActive("/dashboard")} icon={<LayoutDashboard className="h-3.5 w-3.5" />}>
+              Dashboard
+            </NavLink>
+            <NavLink id="nav-resume" to="/resume" isActive={isActive("/resume")} icon={<FileText className="h-3.5 w-3.5" />}>
+              Resume
+            </NavLink>
             <div className="mx-3 h-4 w-px bg-white/10" />
             <span className="mr-2 text-xs text-white/40 font-medium hidden sm:block">
               {user.full_name.split(" ")[0]}
@@ -98,14 +94,17 @@ function NavLink({
   isActive,
   icon,
   children,
+  id,
 }: {
   to: string;
   isActive: boolean;
   icon: React.ReactNode;
   children: React.ReactNode;
+  id?: string;
 }) {
   return (
     <Link
+      id={id}
       to={to}
       className={`relative flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg transition-all duration-200 font-medium ${
         isActive

@@ -17,34 +17,51 @@ export function OnboardingTour() {
   // If tour is completed or not logged in, don't render anything
   if (hasSeenTour || !user) return null;
 
-  useEffect(() => {
-    // Re-calculate target bounds when step changes
-    const updateBounds = () => {
-      let targetId = "";
-      if (step === 1) targetId = "nav-resume";
-      if (step === 2) targetId = "nav-dashboard";
+  const targetId = step === 1 ? "nav-resume" : step === 2 ? "nav-dashboard" : "";
 
-      if (targetId) {
-        const el = document.getElementById(targetId);
-        if (el) {
-          const rect = el.getBoundingClientRect();
+  useEffect(() => {
+    if (!targetId) {
+      setTargetBounds(null);
+      return;
+    }
+
+    let intervalId: any;
+    let attempts = 0;
+
+    const pollBounds = () => {
+      const el = document.getElementById(targetId);
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
           setTargetBounds({
             x: rect.x - 8,
             y: rect.y - 8,
             width: rect.width + 16,
             height: rect.height + 16,
           });
+          clearInterval(intervalId);
+          return true;
         }
-      } else {
-        setTargetBounds(null);
       }
+      return false;
     };
 
-    // Small delay to ensure DOM is fully rendered
-    setTimeout(updateBounds, 100);
-    window.addEventListener("resize", updateBounds);
-    return () => window.removeEventListener("resize", updateBounds);
-  }, [step]);
+    if (!pollBounds()) {
+      intervalId = setInterval(() => {
+        attempts++;
+        if (pollBounds() || attempts > 20) { // 1 second max polling
+          clearInterval(intervalId);
+        }
+      }, 50);
+    }
+
+    const onResize = () => pollBounds();
+    window.addEventListener("resize", onResize);
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [targetId]);
 
   const handleSaveName = async () => {
     if (!name.trim()) return;
@@ -147,21 +164,28 @@ export function OnboardingTour() {
           </motion.div>
         )}
 
-        {step === 1 && targetBounds && (
+        {step === 1 && (
           <motion.div
             key="step-1"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
-            className="absolute w-[300px] pointer-events-auto"
-            style={{
-              top: targetBounds.y + targetBounds.height + 16,
-              left: Math.max(16, targetBounds.x - 100),
-            }}
+            className={`absolute w-[300px] pointer-events-auto ${
+              !targetBounds ? "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" : ""
+            }`}
+            style={
+              targetBounds
+                ? {
+                    top: targetBounds.y + targetBounds.height + 16,
+                    left: Math.max(16, targetBounds.x - 100),
+                  }
+                : {}
+            }
           >
             <div className="rounded-xl border border-accent-500/30 bg-base-900 p-5 shadow-2xl relative">
-              {/* Arrow pointing up */}
-              <div className="absolute -top-2 left-[110px] h-4 w-4 rotate-45 border-l border-t border-accent-500/30 bg-base-900" />
+              {targetBounds && (
+                <div className="absolute -top-2 left-[110px] h-4 w-4 rotate-45 border-l border-t border-accent-500/30 bg-base-900" />
+              )}
               
               <h3 className="mb-2 font-semibold text-white">1. Upload your resume</h3>
               <p className="mb-5 text-sm text-white/60 leading-relaxed">
@@ -177,20 +201,28 @@ export function OnboardingTour() {
           </motion.div>
         )}
 
-        {step === 2 && targetBounds && (
+        {step === 2 && (
           <motion.div
             key="step-2"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
-            className="absolute w-[300px] pointer-events-auto"
-            style={{
-              top: targetBounds.y + targetBounds.height + 16,
-              left: Math.max(16, targetBounds.x - 50),
-            }}
+            className={`absolute w-[300px] pointer-events-auto ${
+              !targetBounds ? "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" : ""
+            }`}
+            style={
+              targetBounds
+                ? {
+                    top: targetBounds.y + targetBounds.height + 16,
+                    left: Math.max(16, targetBounds.x - 50),
+                  }
+                : {}
+            }
           >
             <div className="rounded-xl border border-accent-500/30 bg-base-900 p-5 shadow-2xl relative">
-              <div className="absolute -top-2 left-[60px] h-4 w-4 rotate-45 border-l border-t border-accent-500/30 bg-base-900" />
+              {targetBounds && (
+                <div className="absolute -top-2 left-[60px] h-4 w-4 rotate-45 border-l border-t border-accent-500/30 bg-base-900" />
+              )}
               
               <h3 className="mb-2 font-semibold text-white">2. Start your trial</h3>
               <p className="mb-5 text-sm text-white/60 leading-relaxed">
