@@ -12,8 +12,7 @@
 
 <br/>
 
-<!-- 🖼️ Drop a hero screenshot / GIF of the interview screen here -->
-<!-- ![InterviewOS Hero](./assets/hero.png) -->
+![InterviewOS Hero](./public/intro.png)
 
 </div>
 
@@ -29,8 +28,7 @@ Upload a resume, pick a target company and role, and sit down for a live, adapti
 
 <br/>
 
-<!-- 🖼️ Drop a GIF of the live interview transcript UI here -->
-<!-- ![Live Interview](./assets/interview-demo.gif) -->
+![Live Interview](./public/interview.png)
 
 <br/>
 
@@ -98,8 +96,9 @@ Every agent is a pure, typed Python function — context in, JSON out — coordi
 
 <br/>
 
-<!-- 🖼️ Drop a screenshot of the Report screen (radar chart) here -->
-<!-- ![Report Screen](./assets/report-screen.png) -->
+![Resume Upload](./public/resume.png)
+<!-- Swap this for a Report screen (radar chart) screenshot once you have one -->
+<!-- ![Report Screen](./public/report-screen.png) -->
 
 <br/>
 
