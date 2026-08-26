@@ -98,7 +98,7 @@ Every agent is a pure, typed Python function — context in, JSON out — coordi
 
 ![Resume Upload](./public/resume.png)
 <!-- Swap this for a Report screen (radar chart) screenshot once you have one -->
-<!-- ![Report Screen](./public/report-screen.png) -->
+![Resume Upload](./public/report.png)
 
 <br/>
 
