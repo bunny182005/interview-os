@@ -23,9 +23,9 @@
 
 **InterviewOS** is not a chatbot with a resume parser bolted on. It's a full **agentic pipeline** — a swarm of specialized AI agents that plan, question, probe, score, and adapt in real time, the way an actual senior engineer runs a technical interview.
 
-Upload a resume. Pick a target company and role. Sit down for a live, adaptive technical interview that gets harder as you prove yourself — and walk away with a hiring-committee-grade report.
+Upload a resume, pick a target company and role, and sit down for a live, adaptive technical interview that gets harder as you prove yourself. Walk away with a hiring-committee-grade report.
 
-> No scripted question banks. No static difficulty. Every interview is generated, live, from *your* background.
+> No scripted question banks. No static difficulty. Every interview is generated live, from *your* background.
 
 <br/>
 
@@ -42,31 +42,34 @@ InterviewOS is built as a chain of single-responsibility AI agents, each doing o
 Resume PDF
     │
     ▼
-┌─────────────────────────┐
-│  Resume Intelligence     │  → structures skills / projects / experience
-│  Agent                   │
-└────────────┬─────────────┘
-             ▼
-┌─────────────────────────┐
-│  Interview Planner       │  → builds a stage plan from profile + role
-│  Agent                   │
-└────────────┬─────────────┘
-             ▼
-     ┌───────────────────────────────────────────────
-     │           Live Interview Loop                 │
-     │                                               │
-     │  Question Generator  →  Follow-up Agent       │
-     │         │                     │               │
-     │         ▼                     ▼               │
-     │  Evaluation Agent  ⇄  Difficulty Agent        │
-     │         │                                     │
-     │         ▼                                     │
-     │  Memory Agent (tracks strengths/weaknesses)   │
-     └────────────────────┬──────────────────────────┘
-                          ▼
-              ┌───────────────────────────┐
-              │  Report Generation Agent    │  → hiring verdict + growth plan
-              └───────────────────────────┘
+Resume Intelligence Agent
+    → structures skills / projects / experience
+    │
+    ▼
+Interview Planner Agent
+    → builds a stage plan from profile + role
+    │
+    ▼
+Live Interview Loop
+    │
+    ├─ Question Generator
+    │       → generates each question live, grounded in resume + memory
+    │       │
+    │       ▼
+    ├─ Follow-up Agent
+    │       → decides whether to dig deeper on an answer
+    │       │
+    │       ▼
+    ├─ Evaluation Agent ⇄ Difficulty Agent
+    │       → scores the answer, adapts difficulty live
+    │       │
+    │       ▼
+    └─ Memory Agent
+            → tracks strong/weak topics across the session
+    │
+    ▼
+Report Generation Agent
+    → synthesizes the transcript into a hiring verdict + growth plan
 ```
 
 | Agent | Role |
@@ -80,7 +83,7 @@ Resume PDF
 | 🧠 **Memory Agent** | Tracks strong/weak topics across the full session |
 | 📄 **Report Generation Agent** | Synthesizes the transcript into a hiring-committee-style verdict |
 
-Every agent is a pure, typed Python function — context in, JSON out — coordinated by a small explicit state machine (`interview_orchestrator.py`). No hidden magic, no framework lock-in: it's designed so swapping in a full `langgraph.StateGraph` runtime later is a mechanical change, not a rewrite.
+Every agent is a pure, typed Python function — context in, JSON out — coordinated by a small, explicit state machine (`interview_orchestrator.py`). No hidden magic, no framework lock-in: swapping in a full `langgraph.StateGraph` runtime later is a mechanical change, not a rewrite.
 
 <br/>
 
@@ -121,7 +124,7 @@ Every agent is a pure, typed Python function — context in, JSON out — coordi
 
 Dark theme by default. **Inter** for body text, **Space Grotesk** for headings, **JetBrains Mono** for anything transcript- or code-flavored. A single violet accent — `#6c63f7` — runs through the whole product.
 
-The centerpiece is the live interview transcript itself: styled like a terminal/chat hybrid, question bubbles on the left, your answers on the right, an inline score readout after every turn — so you *see* the agent thinking instead of talking to a black box.
+The centerpiece is the live interview transcript itself: styled like a terminal/chat hybrid, with question bubbles on the left, your answers on the right, and an inline score readout after every turn — so you *see* the agent thinking instead of talking to a black box.
 
 <br/>
 
@@ -210,6 +213,16 @@ InterviewOS is built so these plug in without a restructure:
 - [ ] 🗃️ **Alembic Migrations** — proper schema versioning (currently `create_all()` on startup)
 - [ ] 🧪 **Test Suite + CI**
 - [ ] 🎙️ **Live Voice Interaction**
+
+<br/>
+
+## 🤝 Contributing
+
+Contributions are welcome. Open an issue to discuss significant changes before submitting a PR, and keep new code consistent with the existing agent pattern (pure function, typed input/output, no hidden state).
+
+## 📄 License
+
+MIT — see [LICENSE](./LICENSE) for details.
 
 <br/>
 
