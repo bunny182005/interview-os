@@ -34,7 +34,7 @@ router = APIRouter(prefix="/api/interviews", tags=["interviews"])
 
 # Simple in-process rate limiter for code hints (session_id → last_hint_timestamp)
 _hint_last_called: dict[str, float] = {}
-_HINT_COOLDOWN_SECONDS = 90
+_HINT_COOLDOWN_SECONDS = 45
 
 
 def _get_owned_session(db: Session, session_id: uuid.UUID, user: User) -> InterviewSession:
@@ -99,6 +99,18 @@ def get_session(
     current_user: User = Depends(get_current_user),
 ):
     return _get_owned_session(db, session_id, current_user)
+
+
+@router.post("/{session_id}/violation")
+def record_violation(
+    session_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    session = _get_owned_session(db, session_id, current_user)
+    session.tab_switches += 1
+    db.commit()
+    return {"status": "ok", "tab_switches": session.tab_switches}
 
 
 @router.get("/{session_id}/questions", response_model=list[QuestionResponse])
@@ -240,6 +252,7 @@ def get_code_hint(
             language=payload.language,
             elapsed_seconds=payload.elapsed_seconds,
             hints_given=payload.hints_given,
+            company_intel=session.company_intel,
         )
     except Exception as exc:
         logger.error("Code hint generation failed: %s", exc)

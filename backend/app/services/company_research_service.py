@@ -23,6 +23,10 @@ import httpx
 
 from app.core.config import get_settings
 from app.services.llm_client import get_llm_client
+from sqlalchemy.orm import Session as DBSession
+from sqlalchemy import select
+from datetime import datetime, timedelta
+from app.models.interview import CompanyIntelCache
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -202,19 +206,27 @@ def _structure(company: str, role: str, snippets: list[str]) -> dict:
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
-def research(company: str, role: str) -> dict:
+def research(db: DBSession, company: str, role: str) -> dict:
     """
     Build a company-specific interview knowledge base.
 
-    Fires multiple targeted DuckDuckGo searches, aggregates the raw snippet
-    text, then asks the LLM to structure everything into a reusable dict.
-
-    Always returns a valid dict — falls back to pure LLM knowledge if the
-    web search is disabled or fails.
+    Checks the local database cache first. If a recent (less than 7 days old)
+    entry exists, returns it instantly. Otherwise, fires targeted web searches,
+    aggregates snippets, asks the LLM to structure it, caches it, and returns.
     """
     if not settings.RESEARCH_ENABLED:
         logger.info("Research disabled — using LLM-only knowledge for %r", company)
         return _structure(company, role, [])
+
+    # Check cache
+    cached = db.execute(
+        select(CompanyIntelCache)
+        .where(CompanyIntelCache.company_name.ilike(company), CompanyIntelCache.target_role.ilike(role))
+    ).scalars().first()
+
+    if cached and cached.updated_at > datetime.utcnow() - timedelta(days=7):
+        logger.info("Using cached company intel for %r / %r", company, role)
+        return cached.intel_data
 
     queries = [
         f'"{company}" {role} interview experience questions 2024 site:glassdoor.com OR site:reddit.com',
@@ -238,4 +250,15 @@ def research(company: str, role: str) -> dict:
         "Company research for %r/%r: %d snippets from DuckDuckGo",
         company, role, len(all_snippets),
     )
-    return _structure(company, role, all_snippets)
+    
+    result = _structure(company, role, all_snippets)
+    
+    # Save to cache
+    if cached:
+        cached.intel_data = result
+    else:
+        new_cache = CompanyIntelCache(company_name=company, target_role=role, intel_data=result)
+        db.add(new_cache)
+    
+    db.commit()
+    return result

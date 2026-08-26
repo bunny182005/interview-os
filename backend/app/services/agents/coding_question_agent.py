@@ -21,6 +21,10 @@ Time limits: easy=10 mins, medium=20 mins, hard=40 mins.
 from __future__ import annotations
 
 import logging
+import urllib.request
+import urllib.parse
+import json
+import random
 
 from app.data.company_problems import get_company_problems_by_difficulty, get_company_problems
 from app.services.llm_client import get_llm_client
@@ -185,6 +189,21 @@ def _validate_and_fix_test_cases(problem: dict) -> dict:
 
 # ── Main API ──────────────────────────────────────────────────────────────────
 
+
+def _fetch_leetcode_problem(title: str) -> dict | None:
+    slug = title.lower().replace(" ", "-")
+    slug = re.sub(r'[^a-z0-9\-]', '', slug)
+    url = f"https://alfa-leetcode-api.onrender.com/select?titleSlug={urllib.parse.quote(slug)}"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=8.0) as response:
+            data = json.loads(response.read().decode())
+            if "questionTitle" in data and "question" in data:
+                return data
+    except Exception as exc:
+        logger.warning(f"Failed to fetch LeetCode problem {slug}: {exc}")
+    return None
+
 def select_problem(
     company_intel: dict,
     difficulty: str,
@@ -192,139 +211,82 @@ def select_problem(
 ) -> dict:
     """
     Select or generate a coding problem for the coding round.
-
-    Args:
-        company_intel:          research knowledge base stored in session.company_intel
-        difficulty:             current session difficulty ("easy" | "medium" | "hard" | ...)
-        previously_asked_titles: list of coding problem titles already used this session
-
-    Returns:
-        Full CodingProblem dict (includes hidden test_cases, reference_solution).
     """
     client = get_llm_client()
 
     company_name = company_intel.get("company_name", "the target company")
     diff_label   = difficulty if difficulty in {"easy", "medium", "hard"} else "medium"
 
-    # ── 1. Curated company problem bank (fallback seed) ───────────────────────
-    bank_problems = get_company_problems_by_difficulty(company_name, diff_label)
-    if not bank_problems:
-        bank_problems = get_company_problems(company_name)
-
-    # Filter out already-asked titles
-    bank_problems = [
-        p for p in bank_problems
-        if p.get("title", "") not in previously_asked_titles
-    ]
-
-    # ── 2. Primary source: web-research problems from company_intel ───────────
-    intel_problems = company_intel.get("coding_problems", [])
-    intel_problems = [
-        p for p in intel_problems
-        if (p.get("title") or str(p)) not in previously_asked_titles
-    ]
-
-    # ── 3. Raw question titles scraped from community reports ─────────────────
-    real_questions_reported = [
-        q for q in company_intel.get("real_coding_questions_reported", [])
-        if q not in previously_asked_titles
-    ]
-
-    # ── 4. Technical focus areas ──────────────────────────────────────────────
-    tech_focus = (
-        company_intel.get("technical_emphasis", [])
-        or company_intel.get("focus_areas", [])
-    )
-
-    # ── Build LLM user prompt ─────────────────────────────────────────────────
-    # Primary: intel problems with description hints
-    intel_section = ""
-    if intel_problems:
-        intel_section = (
-            f"\n\nPROBLEMS CONFIRMED ASKED AT {company_name.upper()} "
-            f"(PRIMARY SOURCE — choose one of these or a close variant):\n"
+    # ── 1. Determine a candidate title ────────────────────────────────────────
+    candidate_titles = []
+    
+    # Check intel problems
+    for p in company_intel.get("coding_problems", []):
+        t = p.get("title") or str(p)
+        if t not in previously_asked_titles:
+            candidate_titles.append(t)
+            
+    # Check reported questions
+    for q in company_intel.get("real_coding_questions_reported", []):
+        if q not in previously_asked_titles:
+            candidate_titles.append(q)
+            
+    # Fallback to bank
+    if not candidate_titles:
+        bank = get_company_problems_by_difficulty(company_name, diff_label) or get_company_problems(company_name)
+        for p in bank:
+            if p.get("title", "") not in previously_asked_titles:
+                candidate_titles.append(p.get("title"))
+                
+    if not candidate_titles:
+        candidate_titles = ["Two Sum", "LRU Cache", "Number of Islands"]
+        
+    selected_title = random.choice(candidate_titles[:5])
+    
+    # ── 2. Fetch authentic problem data from LeetCode API ─────────────────────
+    authentic_data = _fetch_leetcode_problem(selected_title)
+    
+    if authentic_data:
+        logger.info(f"Successfully fetched authentic problem data for: {selected_title}")
+        user_prompt = (
+            f"Company: {company_name}\n"
+            f"Target difficulty: {diff_label}\n"
+            f"Time limit: {TIME_LIMITS[diff_label]} minutes\n"
+            f"Problem Title: {authentic_data['questionTitle']}\n"
+            f"Authentic HTML Description & Constraints:\n{authentic_data['question']}\n"
+            f"Authentic Public Examples:\n{authentic_data.get('exampleTestcases', '')}\n\n"
+            "INSTRUCTIONS:\n"
+            "1. You MUST use the exact Problem Title, Description, and Constraints provided above.\n"
+            "2. Convert the HTML Description to clean Markdown for the 'description' field.\n"
+            "3. Generate EXACTLY 8-10 test cases total.\n"
+            "4. Make sure 2-3 test cases are 'is_hidden: false' (matching the public examples).\n"
+            "5. The remaining test cases MUST be 'is_hidden: true' rigorous edge-case and stress tests (e.g. empty input, large N, negative numbers, boundary limits based on constraints).\n"
+            "6. The reference_solution MUST be correct Python that produces exact expected_output for every test case.\n"
+            "7. The reference_solution MUST handle empty/blank stdin gracefully without crashing."
         )
-        for p in intel_problems[:8]:
-            desc_hint = p.get("description_hint", "")
-            intel_section += (
-                f"  - [{p.get('difficulty', 'medium').upper()}] {p['title']} "
-                f"| Topic: {p.get('topic', '?')} | Frequency: {p.get('frequency', '?')}"
-                f"{' | ' + desc_hint if desc_hint else ''}\n"
-            )
-
-    # Secondary: raw reported titles from community posts
-    reported_section = ""
-    if real_questions_reported:
-        reported_section = (
-            f"\n\nRAW CODING QUESTIONS REPORTED BY REAL INTERVIEWEES AT {company_name.upper()} "
-            f"(VERY HIGH PRIORITY — generate a complete problem spec based on one of these):\n"
+    else:
+        logger.warning(f"Failed to fetch authentic data for {selected_title}. Falling back to standard LLM generation.")
+        tech_focus = company_intel.get("technical_emphasis", []) or company_intel.get("focus_areas", [])
+        user_prompt = (
+            f"Company: {company_name}\n"
+            f"Target difficulty: {diff_label}\n"
+            f"Time limit: {TIME_LIMITS[diff_label]} minutes\n"
+            f"Company's technical emphasis: {tech_focus}\n"
+            f"Problems already asked this session (DO NOT reuse): {previously_asked_titles}\n"
+            f"Target Problem Title to Generate: {selected_title}\n\n"
+            "INSTRUCTIONS:\n"
+            "1. Write a COMPLETE, self-contained problem spec for the Target Problem Title above.\n"
+            "2. Do NOT just list the title — write the full description, examples, constraints, and test cases.\n"
+            "3. Generate EXACTLY 8-10 test cases (mix of visible edge cases and hidden stress tests).\n"
+            "4. The reference_solution MUST be correct Python that produces exact expected_output for every test case.\n"
+            "5. The reference_solution MUST handle empty/blank stdin gracefully without crashing."
         )
-        for q in real_questions_reported[:10]:
-            reported_section += f"  - {q}\n"
-
-    # Tertiary: static curated bank
-    bank_section = ""
-    if bank_problems and not intel_problems and not real_questions_reported:
-        bank_section = (
-            f"\n\nFALLBACK CURATED PROBLEMS (only use if no intel/reported problems available):\n"
-        )
-        for p in bank_problems[:4]:
-            bank_section += (
-                f"  - [{p['difficulty'].upper()}] {p['title']} "
-                f"| Topics: {', '.join(p['topics'])}\n"
-            )
-
-    user_prompt = (
-        f"Company: {company_name}\n"
-        f"Target difficulty: {diff_label}\n"
-        f"Time limit: {TIME_LIMITS[diff_label]} minutes\n"
-        f"Company's technical emphasis: {tech_focus}\n"
-        f"Problems already asked this session (DO NOT reuse): {previously_asked_titles}\n"
-        f"{intel_section}"
-        f"{reported_section}"
-        f"{bank_section}\n\n"
-        "INSTRUCTIONS:\n"
-        "1. Prioritize the PRIMARY SOURCE and RAW REPORTED questions above — these are real problems this company asks.\n"
-        "2. Pick ONE problem (or a close variant) and write a COMPLETE, self-contained problem spec.\n"
-        "3. Do NOT just list the title — write the full description, examples, constraints, and test cases.\n"
-        "4. Generate EXACTLY 8-10 test cases (mix of visible edge cases and hidden stress tests).\n"
-        "5. The reference_solution MUST be correct Python that produces exact expected_output for every test case.\n"
-        "6. The reference_solution MUST handle empty/blank stdin gracefully without crashing."
-    )
 
     try:
         problem = client.complete_json(_PROBLEM_PROMPT, user_prompt)
     except Exception as exc:
         logger.error("Coding question agent LLM call failed: %s", exc)
         return _fallback_problem(diff_label)
-
-    # ── Guarantee required fields ─────────────────────────────────────────────
-    problem.setdefault("title",              "Coding Challenge")
-    problem.setdefault("description",        "Solve the problem described above.")
-    problem.setdefault("constraints",        [])
-    problem.setdefault("examples",           [])
-    problem.setdefault("test_cases",         [])
-    problem.setdefault("starter_code",       {})
-    problem.setdefault("function_signature", {})
-    problem.setdefault("time_limit_minutes", TIME_LIMITS[diff_label])
-    problem["time_limit_minutes"]            = TIME_LIMITS[diff_label]  # always enforce
-    problem.setdefault("topics",             [])
-    problem.setdefault("difficulty",         diff_label)
-    problem.setdefault("approach_hint",      "")
-    problem.setdefault("reference_solution", "")
-
-    # ── Validate test cases against reference solution ─────────────────────────
-    problem = _validate_and_fix_test_cases(problem)
-
-    logger.info(
-        "Selected problem '%s' (%s) for %s | %d test cases | %d mins",
-        problem["title"], diff_label, company_name,
-        len(problem["test_cases"]), problem["time_limit_minutes"],
-    )
-    return problem
-
-
-# ── Fallback ──────────────────────────────────────────────────────────────────
 
 def _fallback_problem(difficulty: str) -> dict:
     """Return a safe hardcoded fallback when the LLM call fails."""

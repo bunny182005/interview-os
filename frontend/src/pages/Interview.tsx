@@ -74,6 +74,54 @@ export default function Interview() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const voice = useVoiceInterview(sessionId);
 
+  // ── Proctoring & Fullscreen ───────────────────────────────────────────────
+
+  useEffect(() => {
+    // 1. Enter fullscreen if not already
+    const enterFullscreen = async () => {
+      if (!document.fullscreenElement) {
+        try {
+          await document.documentElement.requestFullscreen();
+        } catch (err) {
+          console.warn("Fullscreen request failed. Needs user interaction.");
+        }
+      }
+    };
+    
+    // Attempt on mount
+    enterFullscreen();
+
+    // If it failed, try on the first click anywhere
+    const onFirstClick = () => {
+      enterFullscreen();
+      document.removeEventListener("click", onFirstClick);
+    };
+    document.addEventListener("click", onFirstClick);
+
+    // 2. Track tab switches (visibilitychange)
+    const handleVisibilityChange = async () => {
+      if (document.hidden && sessionId && !completed) {
+        // Tab became hidden (user switched tabs or minimized)
+        try {
+          await interviewApi.recordViolation(sessionId);
+          // Show a local warning
+          alert("WARNING: Tab switch detected! This violation has been recorded by the proctoring system.");
+        } catch (err) {
+          console.error("Failed to record violation", err);
+        }
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("click", onFirstClick);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+  }, [sessionId, completed]);
+
   // ── Load initial session & first question ─────────────────────────────────
 
   useEffect(() => {

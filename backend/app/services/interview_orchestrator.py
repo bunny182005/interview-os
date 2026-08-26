@@ -62,6 +62,40 @@ from app.services.agents import (
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
+import concurrent.futures
+
+# ── Background Queue for Speculative Pre-Generation ───────────────────────────
+_pregen_executor = concurrent.futures.ThreadPoolExecutor(max_workers=4)
+_pregen_tasks: dict[uuid.UUID, dict] = {}
+
+def _queue_pre_generation(
+    session_id: uuid.UUID,
+    profile: dict,
+    stage: str,
+    difficulty: str,
+    memory: dict,
+    previous_questions: list[str],
+    target_company: str,
+    company_intel: dict,
+    all_previously_asked: list[str],
+):
+    future = _pregen_executor.submit(
+        question_agent.generate_question,
+        profile=profile,
+        stage=stage,
+        difficulty=difficulty,
+        memory=memory,
+        previous_questions=previous_questions,
+        target_company=target_company,
+        company_intel=company_intel,
+        all_previously_asked=all_previously_asked,
+    )
+    _pregen_tasks[session_id] = {
+        "future": future,
+        "stage": stage,
+        "difficulty": difficulty
+    }
+
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -118,20 +152,35 @@ def _generate_next_question(
     """Generate a voice question for the current stage, with full cross-session deduplication."""
     previous_questions = [q.text for q in session.questions]
     all_previously_asked = _fetch_all_previously_asked(db, session.user_id, session.target_company)
+    
+    current_stage = _stage_str(session)
+    current_difficulty = session.current_difficulty.value
 
-    result = question_agent.generate_question(
-        profile=resume.profile,
-        stage=_stage_str(session),
-        difficulty=session.current_difficulty.value,
-        memory=session.memory,
-        previous_questions=previous_questions,
-        target_company=session.target_company,
-        company_intel=session.company_intel or {},
-        all_previously_asked=all_previously_asked,
-    )
+    # Check for a matching pre-generated question
+    result = None
+    task_info = _pregen_tasks.pop(session.id, None)
+    if task_info and task_info["stage"] == current_stage and task_info["difficulty"] == current_difficulty:
+        logger.info("Using speculatively pre-generated question for session %s", session.id)
+        try:
+            result = task_info["future"].result(timeout=10.0)
+        except Exception as exc:
+            logger.warning("Pre-generation task failed or timed out: %s", exc)
+
+    if not result:
+        logger.info("Generating question synchronously for session %s", session.id)
+        result = question_agent.generate_question(
+            profile=resume.profile,
+            stage=current_stage,
+            difficulty=current_difficulty,
+            memory=session.memory,
+            previous_questions=previous_questions,
+            target_company=session.target_company,
+            company_intel=session.company_intel or {},
+            all_previously_asked=all_previously_asked,
+        )
 
     mcq_data = None
-    if _stage_str(session) == "mcq":
+    if current_stage == "mcq":
         raw_options = result.get("mcq_options") or result.get("options") or result.get("choices") or []
         if isinstance(raw_options, dict):
             raw_options = [f"{k}) {v}" for k, v in raw_options.items()]
@@ -145,17 +194,32 @@ def _generate_next_question(
 
     q = Question(
         session_id=session.id,
-        stage=_stage_str(session),
+        stage=current_stage,
         difficulty=session.current_difficulty,
         text=result.get("question", "Tell me about a challenging project you've worked on."),
         is_followup=False,
-        question_type="mcq" if _stage_str(session) == "mcq" else "voice",
+        question_type="mcq" if current_stage == "mcq" else "voice",
         coding_problem=None,
         mcq_data=mcq_data,
         order_index=len(session.questions),
     )
     db.add(q)
     db.flush()
+    
+    # Queue the *next* speculative generation using the current context
+    # We anticipate the user staying in the current stage and difficulty
+    _queue_pre_generation(
+        session_id=session.id,
+        profile=resume.profile,
+        stage=current_stage,
+        difficulty=current_difficulty,
+        memory=session.memory,
+        previous_questions=previous_questions + [q.text],
+        target_company=session.target_company,
+        company_intel=session.company_intel or {},
+        all_previously_asked=all_previously_asked + [q.text],
+    )
+    
     return q
 
 
@@ -268,7 +332,7 @@ def start_session(
       3. Generate the first question
     """
     logger.info("Starting company research for %r / %r", target_company, target_role)
-    company_intel = company_research_service.research(target_company, target_role)
+    company_intel = company_research_service.research(db, target_company, target_role)
     logger.info("Research complete: %d focus areas", len(company_intel.get("focus_areas", [])))
 
     plan = planner_agent.build_plan(

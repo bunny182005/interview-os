@@ -41,6 +41,10 @@ export const interviewApi = {
   get: (id: string) => apiClient.get<InterviewSession>(`/api/interviews/${id}`),
   listQuestions: (id: string) => apiClient.get<Question[]>(`/api/interviews/${id}/questions`),
 
+  /** Record a proctoring violation (e.g. tab switch) */
+  recordViolation: (id: string) => 
+    apiClient.post<{ status: string; tab_switches: number }>(`/api/interviews/${id}/violation`),
+
   /** Submit a voice answer. */
   submitAnswer: (id: string, data: { question_id: string; text: string }) =>
     apiClient.post<SubmitAnswerResult>(`/api/interviews/${id}/answer`, data),

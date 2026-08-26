@@ -61,6 +61,9 @@ class InterviewSession(Base):
     #   company_values, system_design_topics, interview_tips, known_for, sources }
     company_intel: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
 
+    # ── NEW: Proctoring violations tracking ───────────────────────────────────
+    tab_switches: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
@@ -125,3 +128,14 @@ class Answer(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     question = relationship("Question", back_populates="answer")
+
+
+class CompanyIntelCache(Base):
+    __tablename__ = "company_intel_cache"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    company_name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    target_role: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    
+    intel_data: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

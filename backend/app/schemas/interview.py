@@ -19,10 +19,14 @@ class SessionResponse(BaseModel):
     status: str
     current_stage: str
     current_difficulty: str
+    tab_switches: int = 0
     created_at: datetime
 
     class Config:
         from_attributes = True
+
+class RecordViolationRequest(BaseModel):
+    violation_type: str = "tab_switch"
 
 
 # ── Coding problem schema (public — no hidden test cases) ─────────────────────

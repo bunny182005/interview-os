@@ -287,8 +287,7 @@ export function CodingEnvironment({ question, sessionId, onSubmit }: CodingEnvir
   useEffect(() => {
     if (timerPaused || isSubmitting) return;
 
-    // Check every 2 minutes
-    const intervalId = setInterval(async () => {
+    const fetchHint = async () => {
       const elapsed = Math.floor((Date.now() - startTimeRef.current) / 1000);
       try {
         const { data } = await interviewApi.codeHint(sessionId, {
@@ -312,10 +311,25 @@ export function CodingEnvironment({ question, sessionId, onSubmit }: CodingEnvir
       } catch (err) {
         console.error("Hint polling failed:", err);
       }
-    }, 120_000);
+    };
 
-    return () => clearInterval(intervalId);
-  }, [sessionId, question.id, timerPaused, isSubmitting]);
+    // 1. Regular active polling every 45 seconds
+    const intervalId = setInterval(fetchHint, 45_000);
+
+    // 2. Idle detector: If they stop typing for 30 seconds, trigger a proactive hint
+    const idleTimeoutId = setTimeout(() => {
+      // Don't trigger if they just started (give them time to read the problem)
+      const elapsed = Math.floor((Date.now() - startTimeRef.current) / 1000);
+      if (elapsed > 45) {
+        fetchHint();
+      }
+    }, 30_000);
+
+    return () => {
+      clearInterval(intervalId);
+      clearTimeout(idleTimeoutId);
+    };
+  }, [sessionId, question.id, timerPaused, isSubmitting, code]);
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === "vs-dark" ? "vs-light" : "vs-dark"));
