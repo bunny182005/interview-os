@@ -19,6 +19,7 @@ from app.schemas.interview import (
     CodeSubmitResponse,
     CodeEvaluationResponse,
     QuestionResponse,
+    RecordViolationRequest,
     SessionResponse,
     StartInterviewRequest,
     STTResponse,
@@ -104,19 +105,33 @@ def get_session(
 @router.post("/{session_id}/violation")
 def record_violation(
     session_id: uuid.UUID,
+    payload: RecordViolationRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     session = _get_owned_session(db, session_id, current_user)
-    session.tab_switches += 1
     
+    if payload.violation_type == "tab_switch":
+        session.tab_switches += 1
+    elif payload.violation_type == "look_away":
+        session.look_away_count += 1
+        session.head_turned_duration_seconds += payload.duration_seconds
+    elif payload.violation_type == "face_not_detected":
+        session.face_not_detected_duration_seconds += payload.duration_seconds
+    elif payload.violation_type == "multiple_faces":
+        session.multiple_faces_detected_count += 1
+
     status = "ok"
     if session.tab_switches >= 3:
         session.status = SessionStatus.COMPLETED
         status = "terminated"
 
     db.commit()
-    return {"status": status, "tab_switches": session.tab_switches}
+    return {
+        "status": status,
+        "tab_switches": session.tab_switches,
+        "look_away_count": session.look_away_count,
+    }
 
 
 @router.get("/{session_id}/questions", response_model=list[QuestionResponse])

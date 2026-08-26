@@ -7,10 +7,9 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { interviewApi } from "@/api/endpoints";
 import { extractErrorMessage } from "@/api/client";
-import { View } from "@react-three/drei";
-import { OrbitalRings } from "@/components/3d/OrbitalRings";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import type { Resume } from "@/types";
+import { FaceCalibration } from "@/components/proctoring/FaceCalibration";
 
 const SUGGESTED_COMPANIES = [
   "Google", "Amazon", "Stripe", "Meta", "Netflix",
@@ -161,6 +160,7 @@ export default function StartInterview() {
   const [role, setRole] = useState("Software Engineer");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showCalibration, setShowCalibration] = useState(false);
   
   const { enterFullscreen } = useFullscreen();
 
@@ -181,6 +181,11 @@ export default function StartInterview() {
       return;
     }
     setError(null);
+    setShowCalibration(true);
+  };
+
+  const startInterviewSession = async () => {
+    setShowCalibration(false);
     setLoading(true);
     
     // Attempt to enter fullscreen immediately upon user interaction
@@ -283,16 +288,14 @@ export default function StartInterview() {
           </motion.div>
         ) : (
           <motion.div key="progress" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative z-10">
-            {/* 3D background element */}
-            <div className="absolute inset-0 -z-10 scale-150 pointer-events-none opacity-40">
-              <View className="w-full h-full pointer-events-none">
-                <OrbitalRings />
-              </View>
-            </div>
             <ResearchProgress company={company} />
           </motion.div>
         )}
       </AnimatePresence>
+
+      {showCalibration && (
+        <FaceCalibration onSuccess={startInterviewSession} />
+      )}
     </div>
   );
 }

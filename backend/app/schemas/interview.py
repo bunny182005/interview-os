@@ -20,6 +20,8 @@ class SessionResponse(BaseModel):
     current_stage: str
     current_difficulty: str
     tab_switches: int = 0
+    termination_reason: str | None = None
+    termination_violation_count: int | None = None
     created_at: datetime
 
     class Config:
@@ -27,6 +29,7 @@ class SessionResponse(BaseModel):
 
 class RecordViolationRequest(BaseModel):
     violation_type: str = "tab_switch"
+    duration_seconds: int = 0
 
 
 # ── Coding problem schema (public — no hidden test cases) ─────────────────────

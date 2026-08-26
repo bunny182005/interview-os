@@ -10,6 +10,7 @@ import ResumeUpload from "@/pages/ResumeUpload";
 import StartInterview from "@/pages/StartInterview";
 import Interview from "@/pages/Interview";
 import Report from "@/pages/Report";
+import ViolationSummary from "@/pages/ViolationSummary";
 
 export default function App() {
   const location = useLocation();
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="/resume" element={<ResumeUpload />} />
           <Route path="/start" element={<StartInterview />} />
           <Route path="/interview/:sessionId" element={<Interview />} />
+          <Route path="/interview/:sessionId/terminated" element={<ViolationSummary />} />
           <Route path="/report/:sessionId" element={<Report />} />
         </Route>
       </Routes>

@@ -12,8 +12,10 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { VoiceControls } from "@/components/ui/VoiceControls";
 import { CodingEnvironment } from "@/components/coding/CodingEnvironment";
 import { McqEnvironment } from "@/components/mcq/McqEnvironment";
+import { ProctoringHUD } from "@/components/proctoring/ProctoringHUD";
+import { ViolationWarningOverlay } from "@/components/proctoring/ViolationWarningOverlay";
 import { interviewApi, reportApi } from "@/api/endpoints";
-import { extractErrorMessage } from "@/api/client";
+import { extractErrorMessage, apiClient } from "@/api/client";
 import { useVoiceInterview } from "@/lib/useVoiceInterview";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import type { CodeEvaluation, Evaluation, Question, TranscriptTurn } from "@/types";
@@ -68,6 +70,9 @@ export default function Interview() {
   const [completed, setCompleted] = useState(false);
   const [pendingTranscript, setPendingTranscript] = useState("");
   const [violationCount, setViolationCount] = useState(0);
+  const [violationStrikes, setViolationStrikes] = useState(0); // 0, 1, 2
+  const [activeViolation, setActiveViolation] = useState<string | null>(null);
+  const [isViolationActive, setIsViolationActive] = useState(false);
 
   // Scores hidden during interview — revealed only after completion
   const [scoresRevealed, setScoresRevealed] = useState(false);
@@ -366,6 +371,91 @@ export default function Interview() {
     }
   }, [currentQuestion, voice]);
 
+  // ── Auto-Terminate Handler ────────────────────────────────────────────────
+
+  const handleAutoTerminate = useCallback(async () => {
+    if (completing.current) return;
+    completing.current = true;
+
+    setCompleted(true);
+    await exitFullscreen();
+
+    if (sessionId) {
+      try {
+        await apiClient.post(`/api/interviews/${sessionId}/terminate`, {
+          reason: "proctoring_violations",
+          violation_count: 3
+        });
+      } catch (err) {
+        console.error("Failed to terminate session in backend", err);
+      }
+      navigate(`/interview/${sessionId}/terminated`);
+    }
+  }, [sessionId, exitFullscreen, navigate]);
+
+  const completing = useRef(false);
+
+  // ── Violation State Change Handler ────────────────────────────────────────
+
+  const handleViolationStateChange = useCallback((type: string | null, isActive: boolean) => {
+    if (completed) return;
+
+    setActiveViolation(type);
+    setIsViolationActive(isActive);
+  }, [completed]);
+
+  // Track violation duration and increment strikes
+  const violationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!isViolationActive || completed) {
+      // Clear timer when violation clears
+      if (violationTimerRef.current) {
+        clearTimeout(violationTimerRef.current);
+        violationTimerRef.current = null;
+      }
+      return;
+    }
+
+    // Start timer: increment strikes every 4 seconds of continuous violation
+    violationTimerRef.current = setTimeout(() => {
+      setViolationStrikes((prev) => {
+        const next = prev + 1;
+        if (next >= 3) {
+          // Terminate interview after 3rd strike
+          handleAutoTerminate();
+          return prev;
+        }
+        return next;
+      });
+    }, 4000);
+
+    return () => {
+      if (violationTimerRef.current) {
+        clearTimeout(violationTimerRef.current);
+      }
+    };
+  }, [isViolationActive, completed, handleAutoTerminate]);
+
+  // ── Proctoring Violation Handler ──────────────────────────────────────────
+
+  const handleProctoringViolation = useCallback((type: string, durationSeconds: number) => {
+    if (completed) return;
+    
+    // Also trigger the standard violation to increment tab_switches count for backwards compatibility,
+    // but the backend will handle the specific types via the updated endpoint.
+    const now = Date.now();
+    if (now - lastViolationTime.current < 2000) return;
+    lastViolationTime.current = now;
+
+    if (sessionId) {
+      apiClient.post(`/api/interviews/${sessionId}/violation`, {
+        violation_type: type,
+        duration_seconds: durationSeconds
+      }).catch((err: unknown) => console.error("Failed to record specific violation", err));
+    }
+  }, [sessionId, completed]);
+
   // ── Finish ────────────────────────────────────────────────────────────────
 
   const handleFinish = async () => {
@@ -387,6 +477,39 @@ export default function Interview() {
     return (
       <div className="flex h-[70vh] items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-accent-400" />
+      </div>
+    );
+  }
+
+  if (error && !currentQuestion && !completed) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-base-950 p-6 text-center">
+        <div className="max-w-md w-full rounded-3xl border border-red-500/20 bg-red-500/10 p-8 shadow-2xl backdrop-blur-xl">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/20">
+            <AlertCircle className="h-8 w-8 text-red-500" />
+          </div>
+          <h2 className="mb-2 font-display text-xl font-bold text-white">Error Loading Question</h2>
+          <p className="mb-6 text-sm text-red-300">{error}</p>
+          <div className="flex gap-3">
+            <Button variant="outline" onClick={() => navigate("/dashboard")} className="w-full">
+              Dashboard
+            </Button>
+            <Button onClick={() => window.location.reload()} className="w-full">
+              Retry
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentQuestion && !completed) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-base-950 p-6 text-center">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-accent-400" />
+          <p className="text-sm font-medium text-slate-300">Preparing your interview question…</p>
+        </div>
       </div>
     );
   }
@@ -419,10 +542,14 @@ export default function Interview() {
 
   const isCodingQuestion = currentQuestion?.question_type === "coding";
   const answeredCount = transcript.length;
+  let content;
 
   // Full-screen coding environment
+  const isMcqQuestion = currentQuestion?.question_type === "mcq";
+  const mcqQuestionIndex = transcript.filter((t) => t.question.question_type === "mcq").length + 1;
+
   if (isCodingQuestion && currentQuestion && sessionId && !completed) {
-    return (
+    content = (
       <div className="flex h-screen flex-col overflow-hidden">
         {/* Mini stage header */}
         <div className="flex shrink-0 items-center gap-3 border-b border-white/8 bg-base-950/80 px-5 py-2 backdrop-blur">
@@ -445,13 +572,8 @@ export default function Interview() {
         </div>
       </div>
     );
-  }
-
-  const isMcqQuestion = currentQuestion?.question_type === "mcq";
-  const mcqQuestionIndex = transcript.filter((t) => t.question.question_type === "mcq").length + 1;
-
-  if (isMcqQuestion && currentQuestion && sessionId && !completed) {
-    return (
+  } else if (isMcqQuestion && currentQuestion && sessionId && !completed) {
+    content = (
       <div className="flex min-h-screen flex-col">
         <McqEnvironment
           question={currentQuestion}
@@ -462,10 +584,10 @@ export default function Interview() {
         />
       </div>
     );
-  }
+  } else {
 
   // Standard voice interview layout
-  return (
+  content = (
     <div className="mx-auto flex max-w-4xl flex-col px-6 py-10">
       <div className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -573,7 +695,7 @@ export default function Interview() {
           </motion.div>
         )}
 
-        <div ref={bottomRef} />
+        <div ref={bottomRef} className="h-24" />
       </div>
 
       {/* Voice input panel */}
@@ -601,6 +723,24 @@ export default function Interview() {
         </div>
       )}
     </div>
+  );
+  }
+
+  return (
+    <>
+      {content}
+      <ViolationWarningOverlay
+        violationStrikes={violationStrikes}
+        currentViolationType={activeViolation}
+        isActive={isViolationActive}
+      />
+      <ProctoringHUD
+        onViolation={handleProctoringViolation}
+        onViolationStateChange={handleViolationStateChange}
+        isCompleted={completed}
+        violationStrikes={violationStrikes}
+      />
+    </>
   );
 }
 

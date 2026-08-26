@@ -13,6 +13,7 @@ class SessionStatus(str, enum.Enum):
     PLANNED = "planned"
     IN_PROGRESS = "in_progress"
     COMPLETED = "completed"
+    TERMINATED = "terminated"
 
 
 class InterviewStage(str, enum.Enum):
@@ -63,6 +64,14 @@ class InterviewSession(Base):
 
     # ── NEW: Proctoring violations tracking ───────────────────────────────────
     tab_switches: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    look_away_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    head_turned_duration_seconds: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    face_not_detected_duration_seconds: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    multiple_faces_detected_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    # ── Termination tracking ──────────────────────────────────────────────────
+    termination_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    termination_violation_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -136,6 +145,20 @@ class CompanyIntelCache(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     company_name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     target_role: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
-    
+
     intel_data: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# ── NEW: Token Revocation for JWT Blacklisting ────────────────────────────────
+class RevokedToken(Base):
+    __tablename__ = "revoked_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    jti: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    revoked_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    reason: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    user = relationship("User")

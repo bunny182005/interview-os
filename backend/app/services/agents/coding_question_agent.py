@@ -285,6 +285,7 @@ def select_problem(
 
     try:
         problem = client.complete_json(_PROBLEM_PROMPT, user_prompt)
+        return _validate_test_cases(problem)
     except Exception as exc:
         logger.error("Coding question agent LLM call failed: %s", exc)
         return _fallback_problem(diff_label)
