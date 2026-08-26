@@ -43,7 +43,7 @@ export default function Register() {
       useAuthStore.getState().setAuth(data.access_token, { id: "", email: values.email, full_name: values.full_name });
       const me = await authApi.me();
       setAuth(data.access_token, me.data);
-      navigate("/resume");
+      navigate("/dashboard");
     } catch (err) {
       setServerError(extractErrorMessage(err));
     } finally {

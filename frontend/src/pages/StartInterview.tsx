@@ -209,7 +209,6 @@ export default function StartInterview() {
         transition={{ duration: 0.4 }}
         className="mb-8"
       >
-        <p className="text-xs text-white/25 font-mono mb-2">Step 2 of 2</p>
         <h1 className="font-display text-2xl font-bold text-white/90 tracking-tight">Where are you interviewing?</h1>
         <p className="mt-1.5 text-sm text-white/35 leading-relaxed">
           The Company Research Agent will build a personalized question plan based on your target company and role.

@@ -228,8 +228,17 @@ export function McqEnvironment({
               );
             })
           ) : (
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-center text-slate-400">
-              No choices available for this question. You can proceed with standard text/voice submission.
+            <div className="flex flex-col gap-3">
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-center text-sm text-slate-400">
+                The AI didn't generate options for this question. Please type your answer below to proceed.
+              </div>
+              <textarea
+                value={selectedOption || ""}
+                onChange={(e) => setSelectedOption(e.target.value)}
+                placeholder="Type your answer here..."
+                className="w-full resize-none rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-slate-200 outline-none transition-all focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/50"
+                rows={4}
+              />
             </div>
           )}
         </div>

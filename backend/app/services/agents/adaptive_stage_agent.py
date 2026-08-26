@@ -79,6 +79,13 @@ def decide_next_action(
     if next_stage_from_plan is None and current_stage == "wrap_up":
         return {"action": "complete", "next_stage": None, "rationale": "Interview plan completed."}
 
+    # Ensure rapid MCQ rounds bypass LLM to stay fast
+    if current_stage == "mcq" and stage_answered < 20 and plan_stages.count("mcq") >= 20:
+        return {"action": "continue", "next_stage": "mcq", "rationale": f"Continuing 20-question rapid MCQ round ({stage_answered}/20)."}
+    elif current_stage == "mcq" and next_stage_from_plan:
+        # If we hit the limit or count varies, just go to the next stage deterministically for MCQs
+        return {"action": "next_stage", "next_stage": next_stage_from_plan, "rationale": "Finished MCQ round, moving to next stage deterministically."}
+
     client = get_llm_client()
 
     user_prompt = (
@@ -118,12 +125,6 @@ def decide_next_action(
 
         if action == "coding_round":
             next_stage = "coding_round"
-
-        # Ensure all 20 MCQs are delivered during the rapid-fire round
-        if current_stage == "mcq" and stage_answered < 20 and plan_stages.count("mcq") >= 20:
-            action = "continue"
-            next_stage = "mcq"
-            rationale = f"Continuing 20-question rapid MCQ round ({stage_answered}/20)."
 
         logger.info(
             "Adaptive stage: %s → %s (next_stage=%s) | %s",

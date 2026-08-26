@@ -25,6 +25,7 @@ import urllib.request
 import urllib.parse
 import json
 import random
+import re
 
 from app.data.company_problems import get_company_problems_by_difficulty, get_company_problems
 from app.services.llm_client import get_llm_client

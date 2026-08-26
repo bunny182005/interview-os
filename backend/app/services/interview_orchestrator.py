@@ -380,12 +380,37 @@ def submit_answer(
     current_stage = _stage_str(session)
 
     # ── Evaluate ──────────────────────────────────────────────────────────────
-    evaluation = evaluation_agent.evaluate_answer(
-        question=question.text,
-        answer=answer_text,
-        stage=current_stage,
-        difficulty=question.difficulty.value,
-    )
+    if current_stage == "mcq" and question.mcq_data:
+        correct_opt = question.mcq_data.get("correct_option", "")
+        
+        ans_lower = answer_text.strip().lower()
+        corr_lower = correct_opt.strip().lower()
+        
+        import re
+        ans_clean = re.sub(r'^[a-d][\.\)]\s*', '', ans_lower)
+        corr_clean = re.sub(r'^[a-d][\.\)]\s*', '', corr_lower)
+        
+        is_correct = (
+            (ans_clean == corr_clean) or 
+            (ans_clean and ans_clean in corr_clean) or 
+            (corr_clean and corr_clean in ans_clean)
+        )
+            
+        evaluation = {
+            "overall_score": 100 if is_correct else 0,
+            "raw_llm_score": 100 if is_correct else 0,
+            "technical_accuracy": 100 if is_correct else 0,
+            "feedback": question.mcq_data.get("explanation", "The correct answer is: " + correct_opt),
+            "primary_topic": "MCQ topic",
+            "answers_current_question": True,
+        }
+    else:
+        evaluation = evaluation_agent.evaluate_answer(
+            question=question.text,
+            answer=answer_text,
+            stage=current_stage,
+            difficulty=question.difficulty.value,
+        )
 
     answer = Answer(question_id=question.id, text=answer_text, evaluation=evaluation)
     db.add(answer)
@@ -409,7 +434,7 @@ def submit_answer(
 
     # ── Follow-up check ───────────────────────────────────────────────────────
     followup_decision: dict = {"should_follow_up": False, "follow_up_question": None, "reason": None}
-    if not question.is_followup:
+    if not question.is_followup and current_stage != "mcq":
         followup_decision = followup_agent.evaluate_followup_need(
             question.text, answer_text, session.current_difficulty.value
         )
