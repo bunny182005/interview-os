@@ -9,6 +9,7 @@ import { interviewApi } from "@/api/endpoints";
 import { extractErrorMessage } from "@/api/client";
 import { View } from "@react-three/drei";
 import { OrbitalRings } from "@/components/3d/OrbitalRings";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import type { Resume } from "@/types";
 
 const SUGGESTED_COMPANIES = [
@@ -160,6 +161,8 @@ export default function StartInterview() {
   const [role, setRole] = useState("Software Engineer");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  const { enterFullscreen } = useFullscreen();
 
   if (!resume) {
     return (
@@ -179,6 +182,10 @@ export default function StartInterview() {
     }
     setError(null);
     setLoading(true);
+    
+    // Attempt to enter fullscreen immediately upon user interaction
+    enterFullscreen();
+    
     try {
       const { data } = await interviewApi.start({
         resume_id: resume.id,

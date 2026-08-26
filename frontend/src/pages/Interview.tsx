@@ -15,6 +15,7 @@ import { McqEnvironment } from "@/components/mcq/McqEnvironment";
 import { interviewApi, reportApi } from "@/api/endpoints";
 import { extractErrorMessage } from "@/api/client";
 import { useVoiceInterview } from "@/lib/useVoiceInterview";
+import { useFullscreen } from "@/hooks/useFullscreen";
 import type { CodeEvaluation, Evaluation, Question, TranscriptTurn } from "@/types";
 
 // ── Stage / difficulty display ────────────────────────────────────────────────
@@ -74,37 +75,27 @@ export default function Interview() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const voice = useVoiceInterview(sessionId);
 
+  const { isFullscreen, enterFullscreen, exitFullscreen } = useFullscreen();
+
   // ── Proctoring & Fullscreen ───────────────────────────────────────────────
 
   useEffect(() => {
-    // 1. Enter fullscreen if not already
-    const enterFullscreen = async () => {
-      if (!document.fullscreenElement) {
-        try {
-          await document.documentElement.requestFullscreen();
-        } catch (err) {
-          console.warn("Fullscreen request failed. Needs user interaction.");
-        }
-      }
-    };
-    
-    // Attempt on mount
-    enterFullscreen();
-
-    // If it failed, try on the first click anywhere
-    const onFirstClick = () => {
+    // Attempt to enter fullscreen on mount, or first click if blocked
+    if (!document.fullscreenElement) {
       enterFullscreen();
+    }
+
+    const onFirstClick = () => {
+      if (!document.fullscreenElement) enterFullscreen();
       document.removeEventListener("click", onFirstClick);
     };
     document.addEventListener("click", onFirstClick);
 
-    // 2. Track tab switches (visibilitychange)
+    // Track tab switches
     const handleVisibilityChange = async () => {
       if (document.hidden && sessionId && !completed) {
-        // Tab became hidden (user switched tabs or minimized)
         try {
           await interviewApi.recordViolation(sessionId);
-          // Show a local warning
           alert("WARNING: Tab switch detected! This violation has been recorded by the proctoring system.");
         } catch (err) {
           console.error("Failed to record violation", err);
@@ -116,11 +107,16 @@ export default function Interview() {
     return () => {
       document.removeEventListener("click", onFirstClick);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      if (document.fullscreenElement) {
-        document.exitFullscreen().catch(() => {});
-      }
     };
-  }, [sessionId, completed]);
+  }, [sessionId, completed, enterFullscreen]);
+
+  // Log proctoring violation if user exits fullscreen
+  useEffect(() => {
+    if (!isFullscreen && !completed && !loadingInitial) {
+      console.warn("User exited fullscreen!");
+      // Could also call an API to log violation here
+    }
+  }, [isFullscreen, completed, loadingInitial]);
 
   // ── Load initial session & first question ─────────────────────────────────
 
@@ -355,6 +351,7 @@ export default function Interview() {
   const handleFinish = async () => {
     if (!sessionId) return;
     setFinishing(true);
+    await exitFullscreen();
     try {
       await reportApi.generate(sessionId);
       navigate(`/report/${sessionId}`);
@@ -381,6 +378,14 @@ export default function Interview() {
   if (isCodingQuestion && currentQuestion && sessionId && !completed) {
     return (
       <div className="flex h-[calc(100vh-64px)] flex-col overflow-hidden">
+        {!isFullscreen && (
+          <div className="flex justify-between items-center bg-amber-500/90 text-black px-4 py-2 text-sm font-semibold z-50">
+            <span>⚠️ Interview requires fullscreen mode.</span>
+            <button onClick={enterFullscreen} className="bg-black text-white px-3 py-1 rounded text-xs">
+              Re-enter Fullscreen
+            </button>
+          </div>
+        )}
         {/* Mini stage header */}
         <div className="flex shrink-0 items-center gap-3 border-b border-white/8 bg-base-950/80 px-5 py-2 backdrop-blur">
           <Badge tone="accent">
@@ -410,6 +415,14 @@ export default function Interview() {
   if (isMcqQuestion && currentQuestion && sessionId && !completed) {
     return (
       <div className="flex min-h-screen flex-col">
+        {!isFullscreen && (
+          <div className="flex justify-between items-center bg-amber-500/90 text-black px-4 py-2 text-sm font-semibold z-50">
+            <span>⚠️ Interview requires fullscreen mode.</span>
+            <button onClick={enterFullscreen} className="bg-black text-white px-3 py-1 rounded text-xs">
+              Re-enter Fullscreen
+            </button>
+          </div>
+        )}
         <McqEnvironment
           question={currentQuestion}
           sessionId={sessionId}
@@ -424,6 +437,14 @@ export default function Interview() {
   // Standard voice interview layout
   return (
     <div className="mx-auto flex max-w-4xl flex-col px-6 py-10">
+      {!isFullscreen && !completed && (
+        <div className="fixed top-0 left-0 right-0 z-50 flex justify-between items-center bg-amber-500/90 text-black px-4 py-2 text-sm font-semibold shadow-lg">
+          <span>⚠️ Interview requires fullscreen mode.</span>
+          <button onClick={enterFullscreen} className="bg-black text-white px-3 py-1 rounded text-xs hover:bg-black/80 transition-colors">
+            Re-enter Fullscreen
+          </button>
+        </div>
+      )}
       <div className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-2">
           {STAGE_ICONS[stage] && <span className="text-base">{STAGE_ICONS[stage]}</span>}
