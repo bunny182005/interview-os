@@ -15,6 +15,7 @@ export function Navbar() {
   const navBlur = useTransform(scrollY, [0, 60], ["blur(0px)", "blur(20px)"]);
 
   const isActive = (path: string) => location.pathname === path;
+  const isAuthRoute = location.pathname === "/login" || location.pathname === "/register";
 
   return (
     <div className="fixed top-6 left-0 right-0 z-50 flex justify-center pointer-events-none px-4">
@@ -46,14 +47,18 @@ export function Navbar() {
         </Link>
 
         {/* Nav items */}
-        {user ? (
+        {user && !isAuthRoute ? (
           <div className="flex items-center gap-1">
-            <NavLink to="/dashboard" isActive={isActive("/dashboard")} icon={<LayoutDashboard className="h-3.5 w-3.5" />}>
-              Dashboard
-            </NavLink>
-            <NavLink to="/resume" isActive={isActive("/resume")} icon={<FileText className="h-3.5 w-3.5" />}>
-              Resume
-            </NavLink>
+            <div id="nav-dashboard">
+              <NavLink to="/dashboard" isActive={isActive("/dashboard")} icon={<LayoutDashboard className="h-3.5 w-3.5" />}>
+                Dashboard
+              </NavLink>
+            </div>
+            <div id="nav-resume">
+              <NavLink to="/resume" isActive={isActive("/resume")} icon={<FileText className="h-3.5 w-3.5" />}>
+                Resume
+              </NavLink>
+            </div>
             <div className="mx-3 h-4 w-px bg-white/10" />
             <span className="mr-2 text-xs text-white/40 font-medium hidden sm:block">
               {user.full_name.split(" ")[0]}

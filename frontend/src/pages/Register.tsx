@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -28,7 +28,12 @@ export default function Register() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const setAuth = useAuthStore((s) => s.setAuth);
+  const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    logout();
+  }, [logout]);
 
   const onSubmit = async (values: FormValues) => {
     setServerError(null);

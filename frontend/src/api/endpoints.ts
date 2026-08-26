@@ -17,6 +17,8 @@ export const authApi = {
   login: (data: { email: string; password: string }) =>
     apiClient.post<{ access_token: string }>("/api/auth/login", data),
   me: () => apiClient.get<User>("/api/auth/me"),
+  updateProfile: (data: { full_name: string }) =>
+    apiClient.put<User>("/api/auth/me", data),
 };
 
 export const resumeApi = {
