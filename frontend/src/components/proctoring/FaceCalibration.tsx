@@ -13,11 +13,14 @@ export function FaceCalibration({ onSuccess }: FaceCalibrationProps) {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  
+  const [videoReady, setVideoReady] = useState(false);
+  const [showSkip, setShowSkip] = useState(false);
+
   const [isCentered, setIsCentered] = useState(false);
   const [centeredSince, setCenteredSince] = useState<number | null>(null);
   const [canProceed, setCanProceed] = useState(false);
   const animationRef = useRef<number>(0);
+  const skipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -29,11 +32,14 @@ export function FaceCalibration({ onSuccess }: FaceCalibrationProps) {
           video: { width: 640, height: 480, facingMode: "user" },
           audio: false,
         });
-        if (active) {
-          setStream(mediaStream);
-          if (videoRef.current) {
-            videoRef.current.srcObject = mediaStream;
-          }
+        if (!active) return;
+        setStream(mediaStream);
+        if (videoRef.current) {
+          videoRef.current.srcObject = mediaStream;
+          // Wait for video to actually be ready before starting detection
+          videoRef.current.onloadeddata = () => {
+            if (active) setVideoReady(true);
+          };
         }
       } catch (err) {
         if (active) setError("Could not access camera. Please check permissions.");
@@ -44,21 +50,27 @@ export function FaceCalibration({ onSuccess }: FaceCalibrationProps) {
 
     setupCamera();
 
+    // Show skip button after 8 seconds in case detection never works
+    skipTimerRef.current = setTimeout(() => {
+      if (active) setShowSkip(true);
+    }, 8000);
+
     return () => {
       active = false;
       if (stream) stream.getTracks().forEach((track) => track.stop());
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
+      if (skipTimerRef.current) clearTimeout(skipTimerRef.current);
     };
   }, []);
 
   useEffect(() => {
-    if (!stream || !videoRef.current) return;
+    if (!stream || !videoRef.current || !videoReady) return;
 
     const detect = () => {
       if (videoRef.current && videoRef.current.readyState >= 2) {
         const state = evaluateProctoring(videoRef.current, performance.now());
-        
-        if (state.isCentered && state.faceDetected && !state.multipleFaces && !state.isLookingAway) {
+
+        if (state.faceDetected && state.isCentered && !state.multipleFaces && !state.isLookingAway) {
           setIsCentered(true);
           setCenteredSince((prev) => {
             if (!prev) return Date.now();
@@ -81,7 +93,7 @@ export function FaceCalibration({ onSuccess }: FaceCalibrationProps) {
     return () => {
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
     };
-  }, [stream]);
+  }, [stream, videoReady]);
 
   const handleConfirm = () => {
     if (stream) stream.getTracks().forEach(track => track.stop());
@@ -147,9 +159,21 @@ export function FaceCalibration({ onSuccess }: FaceCalibrationProps) {
               </span>
             )}
           </div>
-          <Button onClick={handleConfirm} disabled={!canProceed || !!error} size="sm">
-            Confirm & Start
-          </Button>
+          <div className="flex items-center gap-2">
+            {showSkip && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleConfirm}
+                className="text-white/40 hover:text-white/60 text-xs"
+              >
+                Skip
+              </Button>
+            )}
+            <Button onClick={handleConfirm} disabled={!canProceed || !!error} size="sm">
+              Confirm & Start
+            </Button>
+          </div>
         </div>
       </motion.div>
     </div>

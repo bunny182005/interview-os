@@ -16,12 +16,11 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    // Only treat 401 as a session expiry when it comes from an auth endpoint.
-    // 401s from /api/judge/* are Judge0 authentication failures — they must NOT
-    // log the user out or they will lose their interview session silently.
+    // Auto-logout on any 401, EXCEPT Judge0 endpoints — a Judge0 auth failure
+    // must NOT silently kick the user out of their live interview session.
     const url: string = error.config?.url ?? "";
-    const isAuthEndpoint = url.includes("/api/auth/");
-    if (error.response?.status === 401 && isAuthEndpoint) {
+    const isJudgeEndpoint = url.includes("/api/judge/");
+    if (error.response?.status === 401 && !isJudgeEndpoint) {
       useAuthStore.getState().logout();
     }
     return Promise.reject(error);
@@ -30,7 +29,19 @@ apiClient.interceptors.response.use(
 
 export function extractErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
-    return error.response?.data?.detail || error.message || "Something went wrong.";
+    const detail = error.response?.data?.detail;
+    // FastAPI 422 validation errors: detail is an array of objects
+    if (Array.isArray(detail)) {
+      const first = detail[0];
+      if (first && typeof first === "object") {
+        const field = Array.isArray(first.loc) ? first.loc[first.loc.length - 1] : "";
+        const msg = first.msg || "Validation error";
+        return field ? `${field}: ${msg}` : msg;
+      }
+      return "Validation error";
+    }
+    if (typeof detail === "string") return detail;
+    return error.message || "Something went wrong.";
   }
   return "Something went wrong.";
 }

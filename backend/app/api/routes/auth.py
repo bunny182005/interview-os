@@ -7,6 +7,7 @@ Enhanced authentication routes with security hardening:
 - Rate limiting on auth endpoints
 """
 from fastapi import APIRouter, Depends, HTTPException, status, Response, Request
+from app.api.deps import get_current_user
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
@@ -19,6 +20,11 @@ from app.schemas.auth import LoginRequest, RegisterRequest
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 security_scheme = HTTPBearer(auto_error=False)
+
+
+def auth_rate_limit(request: Request) -> None:
+    """Rate limit: 5 registration/login attempts per 5 minutes per IP."""
+    check_rate_limit(request, limit=5, window_seconds=300)
 
 
 def get_current_user_from_cookie(
@@ -68,7 +74,7 @@ def register(
     payload: RegisterRequest,
     request: Request,
     db: Session = Depends(get_db),
-    _rate_limit: None = Depends(lambda req: check_rate_limit(req, limit=5, window_seconds=300))
+    _rate_limit: None = Depends(auth_rate_limit)
 ):
     """
     Register new user with password strength validation.
@@ -93,7 +99,7 @@ def register(
     hashed_password = security.hash_password(payload.password)
     user = User(
         email=payload.email,
-        name=payload.name,
+        full_name=payload.full_name,
         hashed_password=hashed_password
     )
     db.add(user)
@@ -145,11 +151,13 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
     )
 
     return {
+        "access_token": access_token,
+        "token_type": "bearer",
         "message": "Login successful",
         "user": {
             "id": str(user.id),
             "email": user.email,
-            "name": user.name
+            "full_name": user.full_name
         }
     }
 
@@ -254,7 +262,7 @@ def refresh_token(request: Request, response: Response, db: Session = Depends(ge
 
 @router.get("/me")
 def get_current_user_info(
-    current_user: User = Depends(get_current_user_from_cookie)
+    current_user: User = Depends(get_current_user)
 ):
     """
     Get current authenticated user information.
@@ -262,5 +270,5 @@ def get_current_user_info(
     return {
         "id": str(current_user.id),
         "email": current_user.email,
-        "name": current_user.name
+        "full_name": current_user.full_name
     }

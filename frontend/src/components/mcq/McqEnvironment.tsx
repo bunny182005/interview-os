@@ -24,6 +24,7 @@ export function McqEnvironment({
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const submittedRef = useRef(false); // guard against double-submit
 
   // 10-Minute Rapid Round Countdown Timer (persisted in sessionStorage per session)
   const timerKey = `interview_mcq_timer_${sessionId}`;
@@ -48,11 +49,12 @@ export function McqEnvironment({
     return () => clearInterval(interval);
   }, [timerKey]);
 
-  // Reset selected option when question changes
+  // Reset selected option and submit guard when question changes
   useEffect(() => {
     setSelectedOption(null);
     setSubmitError(null);
     setIsSubmitting(false);
+    submittedRef.current = false;
   }, [question.id]);
 
   const mcqData = question.mcq_data;
@@ -100,8 +102,9 @@ export function McqEnvironment({
   }, [options, selectedOption, isSubmitting]);
 
   const handleSubmit = async () => {
-    if (!selectedOption || isSubmitting) return;
+    if (!selectedOption || isSubmitting || submittedRef.current) return;
 
+    submittedRef.current = true;
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -114,9 +117,18 @@ export function McqEnvironment({
         ...data,
         selected_option: selectedOption,
       });
-    } catch (err) {
+    } catch (err: any) {
+      // If backend says "already answered", the submit already succeeded —
+      // don't block the user. The parent's onSubmit won't have next_question
+      // but at least we don't freeze. Treat any other error normally.
+      const detail = err?.response?.data?.detail || "";
+      if (detail === "This question has already been answered.") {
+        // Already went through — silently ignore, parent handles navigation
+        return;
+      }
       setSubmitError(extractErrorMessage(err));
       setIsSubmitting(false);
+      submittedRef.current = false;
     }
   };
 

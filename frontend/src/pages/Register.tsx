@@ -39,10 +39,14 @@ export default function Register() {
     setServerError(null);
     setLoading(true);
     try {
-      const { data } = await authApi.register(values);
-      useAuthStore.getState().setAuth(data.access_token, { id: "", email: values.email, full_name: values.full_name });
+      // Step 1: create the account
+      await authApi.register(values);
+      // Step 2: auto-login to get the access token
+      const { data: loginData } = await authApi.login({ email: values.email, password: values.password });
+      useAuthStore.getState().setAuth(loginData.access_token, { id: "", email: values.email, full_name: values.full_name });
+      // Step 3: fetch full user profile
       const me = await authApi.me();
-      setAuth(data.access_token, me.data);
+      setAuth(loginData.access_token, me.data);
       navigate("/dashboard");
     } catch (err) {
       setServerError(extractErrorMessage(err));

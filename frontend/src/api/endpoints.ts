@@ -13,7 +13,7 @@ import type {
 
 export const authApi = {
   register: (data: { email: string; full_name: string; password: string }) =>
-    apiClient.post<{ access_token: string }>("/api/auth/register", data),
+    apiClient.post<{ message: string; user_id: string }>("/api/auth/register", data),
   login: (data: { email: string; password: string }) =>
     apiClient.post<{ access_token: string }>("/api/auth/login", data),
   me: () => apiClient.get<User>("/api/auth/me"),

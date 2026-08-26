@@ -158,8 +158,25 @@ def submit_answer(
     question = db.get(Question, uuid.UUID(payload.question_id))
     if not question or question.session_id != session.id:
         raise HTTPException(status_code=404, detail="Question not found in this session.")
+
+    # Idempotent: if already answered, return the stored evaluation + next question
+    # so the frontend can advance without showing an error (handles double-submit race).
     if question.answer:
-        raise HTTPException(status_code=400, detail="This question has already been answered.")
+        answered_questions = sorted(session.questions, key=lambda q: q.order_index)
+        answered_indices = [i for i, q in enumerate(answered_questions) if q.id == question.id]
+        next_q = None
+        if answered_indices:
+            next_idx = answered_indices[0] + 1
+            if next_idx < len(answered_questions):
+                next_q = answered_questions[next_idx]
+        return {
+            "evaluation": question.answer.evaluation or {},
+            "next_question": _serialise_question(next_q) if next_q else None,
+            "session_status": session.status.value,
+            "current_stage": session.current_stage if isinstance(session.current_stage, str) else session.current_stage.value,
+            "current_difficulty": session.current_difficulty.value,
+        }
+
     if not payload.text.strip():
         raise HTTPException(status_code=422, detail="Answer cannot be empty.")
 
@@ -173,6 +190,7 @@ def submit_answer(
         result["next_question"] = _serialise_question(nq)
 
     return result
+
 
 
 @router.post("/{session_id}/code", response_model=CodeSubmitResponse)
