@@ -28,7 +28,8 @@ Upload a resume, pick a target company and role, and sit down for a live, adapti
 
 <br/>
 
-![Live Interview](./public/interview.png)
+![Resume Upload](./public/resume.png)
+]
 
 <br/>
 
@@ -96,7 +97,8 @@ Every agent is a pure, typed Python function — context in, JSON out — coordi
 
 <br/>
 
-![Resume Upload](./public/resume.png)
+
+![Live Interview](./public/interview.png)
 <!-- Swap this for a Report screen (radar chart) screenshot once you have one -->
 ![Resume Upload](./public/report.png)
 
