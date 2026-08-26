@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Code2, Loader2, Sparkles, ChevronDown, CheckCircle2, XCircle,
-  AlertCircle, BarChart2, Lock,
+  AlertCircle, BarChart2, Lock, AlertTriangle
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";

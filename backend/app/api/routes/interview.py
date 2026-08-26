@@ -109,8 +109,14 @@ def record_violation(
 ):
     session = _get_owned_session(db, session_id, current_user)
     session.tab_switches += 1
+    
+    status = "ok"
+    if session.tab_switches >= 3:
+        session.status = SessionStatus.COMPLETED
+        status = "terminated"
+
     db.commit()
-    return {"status": "ok", "tab_switches": session.tab_switches}
+    return {"status": status, "tab_switches": session.tab_switches}
 
 
 @router.get("/{session_id}/questions", response_model=list[QuestionResponse])
