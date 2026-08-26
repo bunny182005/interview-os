@@ -67,6 +67,7 @@ export default function Interview() {
   const [difficulty, setDifficulty] = useState("medium");
   const [completed, setCompleted] = useState(false);
   const [pendingTranscript, setPendingTranscript] = useState("");
+  const [violationCount, setViolationCount] = useState(0);
 
   // Scores hidden during interview — revealed only after completion
   const [scoresRevealed, setScoresRevealed] = useState(false);
@@ -76,6 +77,23 @@ export default function Interview() {
   const voice = useVoiceInterview(sessionId);
 
   const { isFullscreen, enterFullscreen, exitFullscreen } = useFullscreen();
+  const lastViolationTime = useRef(0);
+
+  const triggerViolation = useCallback(async () => {
+    if (completed) return;
+    const now = Date.now();
+    if (now - lastViolationTime.current < 2000) return; // debounce double-triggers (e.g. esc + tab switch)
+    lastViolationTime.current = now;
+
+    setViolationCount((prev) => prev + 1);
+    if (sessionId) {
+      try {
+        await interviewApi.recordViolation(sessionId);
+      } catch (err) {
+        console.error("Failed to record violation", err);
+      }
+    }
+  }, [sessionId, completed]);
 
   // ── Proctoring & Fullscreen ───────────────────────────────────────────────
 
@@ -92,14 +110,9 @@ export default function Interview() {
     document.addEventListener("click", onFirstClick);
 
     // Track tab switches
-    const handleVisibilityChange = async () => {
-      if (document.hidden && sessionId && !completed) {
-        try {
-          await interviewApi.recordViolation(sessionId);
-          alert("WARNING: Tab switch detected! This violation has been recorded by the proctoring system.");
-        } catch (err) {
-          console.error("Failed to record violation", err);
-        }
+    const handleVisibilityChange = () => {
+      if (document.hidden && !completed) {
+        triggerViolation();
       }
     };
 
@@ -108,15 +121,22 @@ export default function Interview() {
       document.removeEventListener("click", onFirstClick);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [sessionId, completed, enterFullscreen]);
+  }, [completed, enterFullscreen, triggerViolation]);
 
   // Log proctoring violation if user exits fullscreen
   useEffect(() => {
     if (!isFullscreen && !completed && !loadingInitial) {
-      console.warn("User exited fullscreen!");
-      // Could also call an API to log violation here
+      triggerViolation();
     }
-  }, [isFullscreen, completed, loadingInitial]);
+  }, [isFullscreen, completed, loadingInitial, triggerViolation]);
+
+  // Terminate after 3 violations
+  useEffect(() => {
+    if (violationCount >= 3 && !completed && !finishing) {
+      alert("Maximum violations (3) reached. The interview will now terminate.");
+      handleFinish();
+    }
+  }, [violationCount, completed, finishing]);
 
   // ── Load initial session & first question ─────────────────────────────────
 
@@ -371,6 +391,32 @@ export default function Interview() {
     );
   }
 
+  // Intercept normal rendering if the user is out of fullscreen (Paused Screen)
+  if (!isFullscreen && !completed) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-base-950 p-6 text-center">
+        <div className="max-w-md w-full rounded-3xl border border-red-500/20 bg-red-500/10 p-8 shadow-2xl backdrop-blur-xl">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/20">
+            <AlertTriangle className="h-8 w-8 text-red-500 animate-pulse" />
+          </div>
+          <h2 className="mb-2 font-display text-2xl font-bold text-white tracking-tight">Interview Paused</h2>
+          <div className="mb-8 space-y-3 text-sm text-red-400/90 leading-relaxed">
+            <p>You have exited fullscreen mode or switched tabs.</p>
+            <div className="inline-block rounded-lg bg-red-500/20 px-4 py-2 font-mono font-semibold text-red-400">
+              Violations: {violationCount} / 3
+            </div>
+            <p className="text-xs text-red-400/70">
+              The interview will automatically terminate and calculate your final score if you reach 3 violations.
+            </p>
+          </div>
+          <Button size="lg" onClick={enterFullscreen} className="w-full font-semibold bg-red-500 hover:bg-red-600 text-white border-none shadow-[0_0_20px_rgba(239,68,68,0.3)] hover:shadow-[0_0_25px_rgba(239,68,68,0.5)]">
+            Re-enter Fullscreen
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   const isCodingQuestion = currentQuestion?.question_type === "coding";
   const answeredCount = transcript.length;
 
@@ -378,14 +424,6 @@ export default function Interview() {
   if (isCodingQuestion && currentQuestion && sessionId && !completed) {
     return (
       <div className="flex h-screen flex-col overflow-hidden">
-        {!isFullscreen && (
-          <div className="fixed top-0 left-0 right-0 z-50 flex justify-between items-center bg-amber-500/90 text-black px-4 py-2 text-sm font-semibold shadow-lg">
-            <span>⚠️ Interview requires fullscreen mode.</span>
-            <button onClick={enterFullscreen} className="bg-black text-white px-3 py-1 rounded text-xs hover:bg-black/80 transition-colors">
-              Re-enter Fullscreen
-            </button>
-          </div>
-        )}
         {/* Mini stage header */}
         <div className="flex shrink-0 items-center gap-3 border-b border-white/8 bg-base-950/80 px-5 py-2 backdrop-blur">
           <Badge tone="accent">
@@ -415,14 +453,6 @@ export default function Interview() {
   if (isMcqQuestion && currentQuestion && sessionId && !completed) {
     return (
       <div className="flex min-h-screen flex-col">
-        {!isFullscreen && (
-          <div className="fixed top-0 left-0 right-0 z-50 flex justify-between items-center bg-amber-500/90 text-black px-4 py-2 text-sm font-semibold shadow-lg">
-            <span>⚠️ Interview requires fullscreen mode.</span>
-            <button onClick={enterFullscreen} className="bg-black text-white px-3 py-1 rounded text-xs hover:bg-black/80 transition-colors">
-              Re-enter Fullscreen
-            </button>
-          </div>
-        )}
         <McqEnvironment
           question={currentQuestion}
           sessionId={sessionId}
@@ -437,14 +467,6 @@ export default function Interview() {
   // Standard voice interview layout
   return (
     <div className="mx-auto flex max-w-4xl flex-col px-6 py-10">
-      {!isFullscreen && !completed && (
-        <div className="fixed top-0 left-0 right-0 z-50 flex justify-between items-center bg-amber-500/90 text-black px-4 py-2 text-sm font-semibold shadow-lg">
-          <span>⚠️ Interview requires fullscreen mode.</span>
-          <button onClick={enterFullscreen} className="bg-black text-white px-3 py-1 rounded text-xs hover:bg-black/80 transition-colors">
-            Re-enter Fullscreen
-          </button>
-        </div>
-      )}
       <div className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-2">
           {STAGE_ICONS[stage] && <span className="text-base">{STAGE_ICONS[stage]}</span>}
