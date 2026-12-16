@@ -72,6 +72,7 @@ export interface InterviewSession {
   status: "planned" | "in_progress" | "completed";
   current_stage: string;
   current_difficulty: string;
+  tab_switches?: number;
   created_at: string;
 }
 
