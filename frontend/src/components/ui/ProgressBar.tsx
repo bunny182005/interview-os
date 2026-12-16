@@ -3,11 +3,13 @@ export function ProgressBar({
   max = 100,
   color = "accent",
   showLabel = false,
+  className,
 }: {
   value: number;
   max?: number;
   color?: "accent" | "emerald" | "amber" | "red";
   showLabel?: boolean;
+  className?: string;
 }) {
   const pct = Math.min(100, Math.max(0, (value / max) * 100));
 
@@ -27,7 +29,7 @@ export function ProgressBar({
 
   return (
     <div className="flex items-center gap-3">
-      <div className="flex-1 h-1.5 w-full rounded-full bg-white/5 overflow-hidden">
+      <div className={`flex-1 w-full rounded-full bg-white/5 overflow-hidden ${className ?? "h-1.5"}`}>
         <div
           className={`h-full rounded-full bg-gradient-to-r ${barColor} transition-all duration-700 ease-out`}
           style={{
