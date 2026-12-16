@@ -12,10 +12,8 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { VoiceControls } from "@/components/ui/VoiceControls";
 import { CodingEnvironment } from "@/components/coding/CodingEnvironment";
 import { McqEnvironment } from "@/components/mcq/McqEnvironment";
-import { ProctoringHUD } from "@/components/proctoring/ProctoringHUD";
-import { ViolationWarningOverlay } from "@/components/proctoring/ViolationWarningOverlay";
 import { interviewApi, reportApi } from "@/api/endpoints";
-import { extractErrorMessage, apiClient } from "@/api/client";
+import { extractErrorMessage } from "@/api/client";
 import { useVoiceInterview } from "@/lib/useVoiceInterview";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import type { CodeEvaluation, Evaluation, Question, TranscriptTurn } from "@/types";
@@ -70,9 +68,6 @@ export default function Interview() {
   const [completed, setCompleted] = useState(false);
   const [pendingTranscript, setPendingTranscript] = useState("");
   const [violationCount, setViolationCount] = useState(0);
-  const [violationStrikes, setViolationStrikes] = useState(0); // 0, 1, 2
-  const [activeViolation, setActiveViolation] = useState<string | null>(null);
-  const [isViolationActive, setIsViolationActive] = useState(false);
 
   // Scores hidden during interview — revealed only after completion
   const [scoresRevealed, setScoresRevealed] = useState(false);
@@ -371,91 +366,6 @@ export default function Interview() {
     }
   }, [currentQuestion, voice]);
 
-  // ── Auto-Terminate Handler ────────────────────────────────────────────────
-
-  const handleAutoTerminate = useCallback(async () => {
-    if (completing.current) return;
-    completing.current = true;
-
-    setCompleted(true);
-    await exitFullscreen();
-
-    if (sessionId) {
-      try {
-        await apiClient.post(`/api/interviews/${sessionId}/terminate`, {
-          reason: "proctoring_violations",
-          violation_count: 3
-        });
-      } catch (err) {
-        console.error("Failed to terminate session in backend", err);
-      }
-      navigate(`/interview/${sessionId}/terminated`);
-    }
-  }, [sessionId, exitFullscreen, navigate]);
-
-  const completing = useRef(false);
-
-  // ── Violation State Change Handler ────────────────────────────────────────
-
-  const handleViolationStateChange = useCallback((type: string | null, isActive: boolean) => {
-    if (completed) return;
-
-    setActiveViolation(type);
-    setIsViolationActive(isActive);
-  }, [completed]);
-
-  // Track violation duration and increment strikes
-  const violationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (!isViolationActive || completed) {
-      // Clear timer when violation clears
-      if (violationTimerRef.current) {
-        clearTimeout(violationTimerRef.current);
-        violationTimerRef.current = null;
-      }
-      return;
-    }
-
-    // Start timer: increment strikes every 4 seconds of continuous violation
-    violationTimerRef.current = setTimeout(() => {
-      setViolationStrikes((prev) => {
-        const next = prev + 1;
-        if (next >= 3) {
-          // Terminate interview after 3rd strike
-          handleAutoTerminate();
-          return prev;
-        }
-        return next;
-      });
-    }, 4000);
-
-    return () => {
-      if (violationTimerRef.current) {
-        clearTimeout(violationTimerRef.current);
-      }
-    };
-  }, [isViolationActive, completed, handleAutoTerminate]);
-
-  // ── Proctoring Violation Handler ──────────────────────────────────────────
-
-  const handleProctoringViolation = useCallback((type: string, durationSeconds: number) => {
-    if (completed) return;
-    
-    // Also trigger the standard violation to increment tab_switches count for backwards compatibility,
-    // but the backend will handle the specific types via the updated endpoint.
-    const now = Date.now();
-    if (now - lastViolationTime.current < 2000) return;
-    lastViolationTime.current = now;
-
-    if (sessionId) {
-      apiClient.post(`/api/interviews/${sessionId}/violation`, {
-        violation_type: type,
-        duration_seconds: durationSeconds
-      }).catch((err: unknown) => console.error("Failed to record specific violation", err));
-    }
-  }, [sessionId, completed]);
-
   // ── Finish ────────────────────────────────────────────────────────────────
 
   const handleFinish = async () => {
@@ -726,22 +636,7 @@ export default function Interview() {
   );
   }
 
-  return (
-    <>
-      {content}
-      <ViolationWarningOverlay
-        violationStrikes={violationStrikes}
-        currentViolationType={activeViolation}
-        isActive={isViolationActive}
-      />
-      <ProctoringHUD
-        onViolation={handleProctoringViolation}
-        onViolationStateChange={handleViolationStateChange}
-        isCompleted={completed}
-        violationStrikes={violationStrikes}
-      />
-    </>
-  );
+  return content;
 }
 
 // ── Sub-components ────────────────────────────────────────────────────────────

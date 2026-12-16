@@ -9,7 +9,6 @@ import { interviewApi } from "@/api/endpoints";
 import { extractErrorMessage } from "@/api/client";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import type { Resume } from "@/types";
-import { FaceCalibration } from "@/components/proctoring/FaceCalibration";
 
 const SUGGESTED_COMPANIES = [
   "Google", "Amazon", "Stripe", "Meta", "Netflix",
@@ -160,7 +159,6 @@ export default function StartInterview() {
   const [role, setRole] = useState("Software Engineer");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showCalibration, setShowCalibration] = useState(false);
   
   const { enterFullscreen } = useFullscreen();
 
@@ -181,11 +179,10 @@ export default function StartInterview() {
       return;
     }
     setError(null);
-    setShowCalibration(true);
+    await startInterviewSession();
   };
 
   const startInterviewSession = async () => {
-    setShowCalibration(false);
     setLoading(true);
     
     // Attempt to enter fullscreen immediately upon user interaction
@@ -292,10 +289,6 @@ export default function StartInterview() {
           </motion.div>
         )}
       </AnimatePresence>
-
-      {showCalibration && (
-        <FaceCalibration onSuccess={startInterviewSession} />
-      )}
     </div>
   );
 }
